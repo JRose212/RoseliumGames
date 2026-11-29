@@ -1,13 +1,102 @@
 // Vivarium art - every tile and character is painted in code onto a 16x16
-// pixel grid using the 4-shade palette below (Game Boy style, but sepia,
-// like an old photograph), then baked into small canvases once at load.
-// No image files to manage: a new tile is a new painter function, a new
-// character is a new entry in vivarium-world.js with a species/hat/coat.
+// pixel grid, then baked into small canvases once at load. No image files
+// to manage: a new tile is a new painter function, a new character is a
+// new entry in vivarium-world.js with a species/hat/coat.
 //
-// Shades: 0 = lightest ... 3 = darkest. -1 = transparent.
+// Colour: a muted 1930s palette (faded, like a hand-tinted photograph or
+// an art deco poster - nothing bright or saturated). A pixel is either
+//   - a named colour from COLORS ("brick", "bottle", "mint"...), or
+//   - a shade number 0-3 (light -> dark), which means "this tile's ramp":
+//     each tile can have its own 4-colour ramp in TILE_RAMPS, so one
+//     painter shape can be re-coloured without redrawing it.
+//   -1 = transparent.
 (function () {
-  const PALETTE = ["#f2e3bc", "#c8a26b", "#80593a", "#2a1b10"];
+  const COLORS = {
+    // Neutrals
+    ink: "#2b2420",
+    cream: "#efe5cc",
+    sand: "#d6c29a",
+    umber: "#8a6c4e",
+    tan: "#b9966f",
+    tanDk: "#8f714f",
+    walnut: "#5c4232",
+    cocoa: "#735443",
+    cocoaDk: "#4f3a2e",
+    stone: "#bdb5a3",
+    stoneDk: "#918a7a",
+    ash: "#857f75",
+    ashDk: "#625d56",
+    charcoal: "#4a4641",
+    charcoalDk: "#35322e",
+    asphalt: "#5f5b55",
+    asphaltDk: "#4b4843",
+    // Greens
+    sage: "#a3ad83",
+    olive: "#717b4f",
+    oliveDk: "#4d5536",
+    bottle: "#3f5c4a",
+    bottleDk: "#2e4337",
+    mint: "#b4c7b1",
+    mintDk: "#8aa18c",
+    frog: "#8ea76b",
+    frogDk: "#62764a",
+    // Blues
+    powder: "#a9bac0",
+    slate: "#6b7d8b",
+    slateDk: "#4c5a66",
+    navy: "#434e63",
+    navyDk: "#303848",
+    teal: "#618b84",
+    tealDk: "#466661",
+    // Reds, pinks
+    brick: "#a35d45",
+    brickDk: "#76402f",
+    rose: "#c99486",
+    roseDk: "#a87366",
+    oxblood: "#7b3d3b",
+    oxbloodDk: "#582b2a",
+    // Yellows
+    butter: "#e5d49d",
+    mustard: "#c6a24f",
+    mustardDk: "#977a37",
+    // Fur, feathers, skin
+    skin: "#e0c2a5",
+    skinDk: "#bf9c80",
+    ginger: "#c48c5a",
+    gingerDk: "#9a6a40",
+    rabbit: "#ddd3c1",
+    rabbitDk: "#b3a893",
+    owl: "#9c8166",
+    owlDk: "#735d48",
+    bear: "#7d5c44",
+    bearDk: "#5a412f",
+    mouse: "#a69e92",
+    mouseDk: "#7e776c",
+    dog: "#b38b63",
+    dogDk: "#8a6746",
+    bird: "#a97c5a",
+    birdDk: "#7e5a40",
+    pig: "#d8a898",
+    pigDk: "#b38274",
+    trench: "#9d8c6a",
+    trenchDk: "#76694f",
+    raccoon: "#8b867c",
+    raccoonDk: "#64605a",
+    duck: "#e8e1cd",
+    duckDk: "#c2b9a3",
+    penguin: "#48494f",
+    penguinDk: "#34353a",
+    tabby: "#a39079",
+    tabbyDk: "#7b6b58",
+  };
+
+  // Used by the game for its dialogue boxes and name tags.
+  const PALETTE = [COLORS.cream, COLORS.sand, COLORS.umber, COLORS.ink];
+  const DEFAULT_RAMP = ["cream", "sand", "umber", "ink"];
   const TILE = 16;
+
+  // A colour's darker partner ("brick" -> "brickDk"), for shading details.
+  const dark = (c) => (typeof c === "string" && COLORS[`${c}Dk`] ? `${c}Dk` : 2);
 
   // --- Pixel grid helpers ---
 
@@ -52,21 +141,24 @@
 
   const mirror = (grid) => grid.map((row) => row.slice().reverse());
 
-  const toCanvas = (grid) => {
+  const RGB = Object.fromEntries(Object.entries(COLORS).map(([name, hex]) => [name, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))]));
+
+  const toCanvas = (grid, ramp = DEFAULT_RAMP) => {
     const canvas = document.createElement("canvas");
     canvas.width = TILE;
     canvas.height = TILE;
     const ctx = canvas.getContext("2d");
     const image = ctx.createImageData(TILE, TILE);
-    const rgb = PALETTE.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
     for (let y = 0; y < TILE; y++) {
       for (let x = 0; x < TILE; x++) {
         const s = grid[y][x];
         const o = (y * TILE + x) * 4;
         if (s === -1) continue;
-        image.data[o] = rgb[s][0];
-        image.data[o + 1] = rgb[s][1];
-        image.data[o + 2] = rgb[s][2];
+        const rgb = RGB[typeof s === "number" ? ramp[s] : s];
+        if (!rgb) throw new Error(`Unknown colour: ${s}`);
+        image.data[o] = rgb[0];
+        image.data[o + 1] = rgb[1];
+        image.data[o + 2] = rgb[2];
         image.data[o + 3] = 255;
       }
     }
@@ -76,52 +168,54 @@
 
   // --- Tiles ---
   // Each painter gets the pixel helpers and draws one 16x16 tile.
+  // Ground tiles use named colours, because other tiles are painted on top
+  // of them (a lamp on the sidewalk) and must not re-colour them.
 
   const ground = {
     road: (p) => {
-      p.fill(2);
-      p.speckle([[2, 3], [11, 1], [6, 9], [14, 12], [3, 13], [9, 6]], 3);
-      p.speckle([[7, 2], [13, 8], [1, 10]], 1);
+      p.fill("asphalt");
+      p.speckle([[2, 3], [11, 1], [6, 9], [14, 12], [3, 13], [9, 6]], "asphaltDk");
+      p.speckle([[7, 2], [13, 8], [1, 10]], "ash");
     },
     roadLine: (p) => {
       ground.road(p);
-      p.rect(2, 7, 5, 2, 0);
-      p.rect(10, 7, 5, 2, 0);
+      p.rect(2, 7, 5, 2, "butter");
+      p.rect(10, 7, 5, 2, "butter");
     },
     sidewalk: (p) => {
-      p.fill(1);
-      p.hline(0, 15, 16, 2);
-      p.vline(15, 0, 16, 2);
-      p.hline(0, 7, 16, 2);
-      p.speckle([[4, 3], [11, 11], [3, 12]], 2);
+      p.fill("stone");
+      p.hline(0, 15, 16, "stoneDk");
+      p.vline(15, 0, 16, "stoneDk");
+      p.hline(0, 7, 16, "stoneDk");
+      p.speckle([[4, 3], [11, 11], [3, 12]], "stoneDk");
     },
     grass: (p) => {
-      p.fill(1);
-      p.speckle([[2, 3], [3, 2], [10, 5], [11, 4], [6, 11], [7, 10], [13, 13], [14, 12]], 2);
+      p.fill("sage");
+      p.speckle([[2, 3], [3, 2], [10, 5], [11, 4], [6, 11], [7, 10], [13, 13], [14, 12]], "olive");
     },
     path: (p) => {
-      p.fill(0);
-      p.speckle([[3, 4], [12, 2], [7, 9], [2, 13], [13, 12]], 1);
+      p.fill("sand");
+      p.speckle([[3, 4], [12, 2], [7, 9], [2, 13], [13, 12]], "tan");
     },
     floorWood: (p) => {
       // Long boards: a seam every 8 rows, the odd board end, some grain.
-      p.fill(1);
-      p.hline(0, 7, 16, 2);
-      p.hline(0, 15, 16, 2);
-      p.vline(11, 0, 7, 2);
-      p.vline(4, 8, 7, 2);
-      p.speckle([[2, 3], [3, 3], [7, 4], [8, 4], [13, 2], [9, 11], [10, 11], [14, 12], [1, 12]], 0);
+      p.fill("tan");
+      p.hline(0, 7, 16, "tanDk");
+      p.hline(0, 15, 16, "tanDk");
+      p.vline(11, 0, 7, "tanDk");
+      p.vline(4, 8, 7, "tanDk");
+      p.speckle([[2, 3], [3, 3], [7, 4], [8, 4], [13, 2], [9, 11], [10, 11], [14, 12], [1, 12]], "sand");
     },
     floorTile: (p) => {
-      p.fill(0);
-      p.rect(0, 0, 8, 8, 1);
-      p.rect(8, 8, 8, 8, 1);
+      p.fill("cream");
+      p.rect(0, 0, 8, 8, "mint");
+      p.rect(8, 8, 8, 8, "mint");
     },
     floorCarpet: (p) => {
-      p.fill(2);
-      p.speckle([[1, 1], [5, 5], [9, 1], [13, 5], [1, 9], [5, 13], [9, 9], [13, 13]], 1);
+      p.fill("oxblood");
+      p.speckle([[1, 1], [5, 5], [9, 1], [13, 5], [1, 9], [5, 13], [9, 9], [13, 13]], "roseDk");
     },
-    void: (p) => p.fill(3),
+    void: (p) => p.fill("ink"),
   };
 
   const tiles = {
@@ -151,10 +245,10 @@
     brickWindow: (p) => {
       tiles.brick(p);
       p.rect(3, 2, 10, 12, 0);
-      p.rect(4, 3, 8, 10, 3);
+      p.rect(4, 3, 8, 10, "navy");
       p.vline(7, 3, 10, 0);
       p.hline(4, 7, 8, 0);
-      p.speckle([[5, 4], [9, 9]], 2);
+      p.speckle([[5, 4], [9, 9], [5, 5]], "powder");
       p.hline(2, 14, 12, 1);
     },
     stone: (p) => {
@@ -167,9 +261,9 @@
     stoneWindow: (p) => {
       tiles.stone(p);
       p.rect(3, 2, 10, 12, 3);
-      p.rect(4, 3, 3, 10, 2);
-      p.rect(9, 3, 3, 10, 2);
-      p.speckle([[4, 4], [9, 4]], 0);
+      p.rect(4, 3, 3, 10, "slate");
+      p.rect(9, 3, 3, 10, "slate");
+      p.speckle([[4, 4], [9, 4], [4, 5]], "powder");
     },
     signBoard: (p) => {
       p.fill(3);
@@ -180,26 +274,26 @@
     door: (p) => {
       tiles.brick(p);
       p.rect(3, 1, 10, 15, 0);
-      p.rect(4, 2, 8, 14, 3);
-      p.rect(5, 3, 6, 5, 2);
-      p.px(10, 10, 1);
+      p.rect(4, 2, 8, 14, "bottle");
+      p.rect(5, 3, 6, 5, "bottleDk");
+      p.px(10, 10, "mustard");
     },
     doorGlass: (p) => {
       tiles.brick(p);
       p.rect(2, 1, 12, 15, 0);
-      p.rect(3, 2, 10, 14, 3);
-      p.rect(4, 3, 3, 8, 1);
-      p.rect(9, 3, 3, 8, 1);
-      p.px(7, 11, 0);
-      p.px(8, 11, 0);
+      p.rect(3, 2, 10, 14, "tealDk");
+      p.rect(4, 3, 3, 8, "powder");
+      p.rect(9, 3, 3, 8, "powder");
+      p.px(7, 11, "mustard");
+      p.px(8, 11, "mustard");
     },
     stoneDoor: (p) => {
       tiles.stone(p);
-      p.rect(2, 1, 12, 15, 3);
-      p.rect(3, 2, 4, 14, 2);
-      p.rect(9, 2, 4, 14, 2);
-      p.px(7, 9, 0);
-      p.px(8, 9, 0);
+      p.rect(2, 1, 12, 15, "walnut");
+      p.rect(3, 2, 4, 14, "cocoa");
+      p.rect(9, 2, 4, 14, "cocoa");
+      p.px(7, 9, "mustard");
+      p.px(8, 9, "mustard");
     },
     alley: (p) => {
       p.fill(3);
@@ -302,7 +396,7 @@
     // --- Outdoors: park ---
     tree: (p) => {
       ground.grass(p);
-      p.rect(6, 11, 4, 5, 3);
+      p.rect(6, 11, 4, 5, "walnut");
       p.rect(2, 1, 12, 11, 3);
       p.rect(3, 2, 10, 9, 2);
       p.rect(1, 4, 14, 5, 3);
@@ -323,10 +417,10 @@
       ground.path(p);
       p.rect(0, 4, 16, 12, 3);
       p.rect(1, 5, 14, 10, 1);
-      p.rect(2, 6, 12, 8, 2);
+      p.rect(2, 6, 12, 8, "teal");
       p.rect(6, 0, 4, 12, 3);
       p.rect(7, 1, 2, 10, 0);
-      p.speckle([[4, 8], [11, 10], [5, 12]], 0);
+      p.speckle([[4, 8], [11, 10], [5, 12]], "powder");
     },
 
     // --- Indoors ---
@@ -340,10 +434,10 @@
     wallWindow: (p) => {
       tiles.wall(p);
       p.rect(2, 1, 12, 9, 3);
-      p.rect(3, 2, 10, 7, 1);
+      p.rect(3, 2, 10, 7, "powder");
       p.vline(7, 2, 7, 3);
       p.hline(3, 5, 10, 3);
-      p.speckle([[4, 3], [9, 3]], 0);
+      p.speckle([[4, 3], [9, 3]], "cream");
     },
     wallClock: (p) => {
       tiles.wall(p);
@@ -359,10 +453,11 @@
       p.speckle([[6, 5], [7, 4], [8, 5], [9, 6]], 2);
     },
     wallMenu: (p) => {
-      tiles.wall(p);
-      p.rect(1, 1, 14, 9, 3);
-      p.rect(2, 2, 12, 7, 2);
-      for (let y = 3; y < 9; y += 2) p.hline(3, y, 7, 0);
+      tiles.dinerWall(p);
+      p.rect(1, 1, 14, 9, "walnut");
+      p.rect(2, 2, 12, 7, "charcoal");
+      for (let y = 3; y < 9; y += 2) p.hline(3, y, 7, "cream");
+      p.px(12, 3, "mustard");
     },
     bedTop: (p) => {
       ground.floorWood(p);
@@ -497,8 +592,8 @@
     dinerWindow: (p) => {
       tiles.dinerWall(p);
       p.rect(1, 1, 14, 9, 3);
-      p.rect(2, 2, 12, 7, 1);
-      p.speckle([[3, 3], [4, 4], [10, 3]], 0);
+      p.rect(2, 2, 12, 7, "powder");
+      p.speckle([[3, 3], [4, 4], [10, 3]], "cream");
     },
     dinerDoormat: (p) => {
       ground.floorTile(p);
@@ -507,8 +602,8 @@
     },
     plant: (p) => {
       ground.floorCarpet(p);
-      p.rect(5, 10, 6, 6, 3);
-      p.rect(6, 11, 4, 4, 2);
+      p.rect(5, 10, 6, 6, "brickDk");
+      p.rect(6, 11, 4, 4, "brick");
       p.rect(2, 1, 12, 10, 3);
       p.rect(3, 2, 10, 8, 2);
       p.speckle([[5, 3], [9, 4], [7, 6], [4, 7], [11, 7]], 1);
@@ -552,7 +647,7 @@
     officeWindow: (p) => {
       tiles.officeWall(p);
       p.rect(2, 1, 12, 7, 3);
-      p.rect(3, 2, 10, 5, 0);
+      p.rect(3, 2, 10, 5, "powder");
       p.vline(8, 2, 5, 3);
     },
     officeClock: (p) => {
@@ -569,9 +664,53 @@
     },
   };
 
+  // --- Tile colour ramps ---
+  // What shades 0-3 mean for each tile (light -> dark). Tiles not listed use
+  // DEFAULT_RAMP (cream, sand, umber, ink). Groups share a ramp so a window
+  // tile matches the wall it's painted on.
+  const ramp = (names, colours) => names.forEach((n) => (TILE_RAMPS[n] = colours));
+  const TILE_RAMPS = {};
+  ramp(["roof"], ["powder", "slate", "slate", "slateDk"]);
+  ramp(["brick", "brickWindow", "door", "doorGlass"], ["cream", "rose", "brick", "brickDk"]);
+  ramp(["stone", "stoneWindow", "stoneDoor", "cornice"], ["cream", "stone", "stoneDk", "charcoal"]);
+  ramp(["signBoard"], ["butter", "sand", "umber", "walnut"]);
+  ramp(["alley", "edgeWall"], ["cream", "sand", "charcoal", "charcoalDk"]);
+  ramp(["fence"], ["cream", "tan", "walnut", "charcoalDk"]);
+  ramp(["lamp"], ["butter", "sand", "umber", "charcoal"]);
+  ramp(["busStop"], ["cream", "sand", "oxblood", "charcoal"]);
+  ramp(["hydrant"], ["cream", "rose", "oxblood", "oxbloodDk"]);
+  ramp(["bench", "parkBench"], ["cream", "tan", "walnut", "cocoaDk"]);
+  ramp(["kiosk"], ["cream", "sand", "bottle", "bottleDk"]);
+  ramp(["barricade"], ["cream", "sand", "umber", "oxblood"]);
+  ramp(["taxiLeft", "taxiRight"], ["mustard", "powder", "umber", "ink"]);
+  ramp(["tree", "hedge"], ["butter", "sage", "olive", "oliveDk"]);
+  ramp(["flowers"], ["rose", "sage", "olive", "mustard"]);
+  ramp(["fountain"], ["stone", "stone", "teal", "stoneDk"]);
+  ramp(["wall", "wallWindow", "wallClock", "wallFrame", "mirror"], ["cream", "sage", "walnut", "cocoaDk"]);
+  ramp(["bedTop", "bedBottom"], ["cream", "slate", "slateDk", "walnut"]);
+  ramp(["stove"], ["cream", "sand", "charcoal", "ink"]);
+  ramp(["counter", "coffeePot"], ["cream", "sand", "tanDk", "walnut"]);
+  ramp(["icebox"], ["cream", "mint", "stoneDk", "charcoal"]);
+  ramp(["bookshelf"], ["cream", "mustard", "oxblood", "walnut"]);
+  ramp(["armchair"], ["cream", "rose", "oxblood", "oxbloodDk"]);
+  ramp(["radioTable"], ["butter", "tan", "cocoa", "walnut"]);
+  ramp(["rug"], ["butter", "mustard", "oxblood", "oxbloodDk"]);
+  ramp(["doormat", "officeMat", "dinerDoormat"], ["cream", "sand", "umber", "walnut"]);
+  ramp(["stool"], ["cream", "oxblood", "charcoal", "ink"]);
+  ramp(["dinerCounter", "dinerCounterPie"], ["cream", "mint", "teal", "tealDk"]);
+  ramp(["booth"], ["cream", "rose", "oxblood", "oxbloodDk"]);
+  ramp(["jukebox"], ["butter", "mustard", "oxblood", "walnut"]);
+  ramp(["dinerWall", "dinerWindow", "wallMenu"], ["cream", "mint", "teal", "tealDk"]);
+  ramp(["plant"], ["butter", "sage", "olive", "oliveDk"]);
+  ramp(["desk", "deskPhone"], ["cream", "tan", "walnut", "cocoaDk"]);
+  ramp(["elevator"], ["butter", "mustard", "mustardDk", "walnut"]);
+  ramp(["stairs"], ["cream", "tan", "walnut", "cocoaDk"]);
+  ramp(["officeWall", "officeWindow", "officeClock"], ["cream", "powder", "slate", "slateDk"]);
+
   // --- Characters ---
   // spec: { species, fur, coat, hat, pants }
-  //   species: frog | cat | dog | rabbit | bird | bear | mouse | owl | pig | human
+  //   species: frog | raccoon | duck | penguin | cat | dog | rabbit | bird |
+  //            bear | mouse | owl | pig | human
   //   fur / coat / pants: palette shades (0-2)
   //   hat: none | fedora | cap | cloche | police
   // Directions: "down", "up", "left" (and "right" = mirrored left).
@@ -606,7 +745,7 @@
     const bodyBottom = longCoat ? 6 : 5;
     if (side) {
       p.rect(5, 8, 6, bodyBottom, coat);
-      p.rect(6, 9, 2, 3, coat === 2 ? 1 : 2); // arm
+      p.rect(6, 9, 2, 3, dark(coat)); // arm
       p.px(6, 12, fur);
     } else {
       p.rect(4, 8, 8, bodyBottom, coat);
@@ -618,8 +757,8 @@
         p.px(7, 8, 0);
         p.px(8, 8, 0);
         p.rect(7, 9, 2, 2, 3); // tie
-        p.vline(6, 8, 3, coat === 2 ? 1 : 2); // lapels
-        p.vline(9, 8, 3, coat === 2 ? 1 : 2);
+        p.vline(6, 8, 3, dark(coat)); // lapels
+        p.vline(9, 8, 3, dark(coat));
       }
     }
 
@@ -657,7 +796,7 @@
           p.rect(2, 1, 4, 3, 0);
           p.hline(2, 1, 4, fur);
           p.px(2, 3, 3);
-          p.hline(2, 6, 5, 2); // long mouth
+          p.hline(2, 6, 5, dark(fur)); // long mouth
         } else if (dir === "down") {
           p.rect(2, 1, 3, 3, 0);
           p.rect(11, 1, 3, 3, 0);
@@ -665,9 +804,9 @@
           p.hline(11, 1, 3, fur);
           p.px(3, 3, 3);
           p.px(12, 3, 3);
-          p.hline(4, 6, 8, 2);
-          p.px(4, 5, 2);
-          p.px(11, 5, 2);
+          p.hline(4, 6, 8, dark(fur));
+          p.px(4, 5, dark(fur));
+          p.px(11, 5, dark(fur));
         } else {
           p.rect(2, 1, 3, 3, fur);
           p.rect(11, 1, 3, 3, fur);
@@ -693,10 +832,10 @@
           p.px(2, 5, 3);
         }
         if (!side) {
-          p.rect(3, 3, 1, 4, 2);
-          p.rect(12, 3, 1, 4, 2);
+          p.rect(3, 3, 1, 4, dark(fur));
+          p.rect(12, 3, 1, 4, dark(fur));
         } else {
-          p.rect(9, 3, 2, 4, 2);
+          p.rect(9, 3, 2, 4, dark(fur));
         }
         break;
       case "rabbit":
@@ -779,6 +918,59 @@
         }
         if (!side) p.speckle([[4, 1], [11, 1], [4, 2], [11, 2]], fur);
         break;
+      case "raccoon":
+        // Small round ears, a dark bandit mask, a pale muzzle.
+        if (!side) {
+          p.rect(3, 1, 2, 2, fur);
+          p.rect(11, 1, 2, 2, fur);
+          p.px(3, 1, dark(fur));
+          p.px(12, 1, dark(fur));
+        } else {
+          p.rect(8, 1, 2, 2, fur);
+        }
+        if (dir === "down") {
+          p.rect(4, 4, 8, 2, "charcoal");
+          p.px(6, 4, "cream");
+          p.px(9, 4, "cream");
+          p.rect(6, 6, 4, 2, 0);
+          p.px(7, 6, 3);
+          p.px(8, 6, 3);
+        } else if (side) {
+          p.rect(3, 4, 5, 2, "charcoal");
+          p.px(4, 4, "cream");
+          p.rect(2, 6, 3, 2, 0);
+          p.px(2, 6, 3);
+        } else {
+          p.hline(5, 4, 6, dark(fur)); // stripe on the back of the head
+        }
+        break;
+      case "duck":
+        // A flat mustard bill and a little tuft on top.
+        if (dir === "down") {
+          p.px(6, 4, 3);
+          p.px(9, 4, 3);
+          p.rect(6, 5, 4, 2, "mustard");
+          p.hline(6, 6, 4, "mustardDk");
+        } else if (side) {
+          p.px(5, 4, 3);
+          p.rect(1, 5, 4, 2, "mustard");
+          p.hline(1, 6, 4, "mustardDk");
+        }
+        p.speckle([[8, 1], [9, 1], [8, 0]], fur);
+        break;
+      case "penguin":
+        // Dark head, a cream face, a small beak.
+        if (dir === "down") {
+          p.rect(5, 4, 6, 3, "cream");
+          p.px(6, 4, 3);
+          p.px(9, 4, 3);
+          p.rect(7, 6, 2, 1, "mustard");
+        } else if (side) {
+          p.rect(3, 4, 4, 3, "cream");
+          p.px(4, 4, 3);
+          p.rect(2, 5, 2, 1, "mustard");
+        }
+        break;
       case "human":
         if (dir === "down") {
           p.px(6, 5, 3);
@@ -821,7 +1013,7 @@
         p.hline(5, 1, 6, 2);
       }
     } else if (hat === "cap" || hat === "police") {
-      const shade = hat === "police" ? 3 : hatShade;
+      const shade = hat === "police" ? spec.hatShade ?? "navyDk" : hatShade;
       if (side) {
         p.rect(4, 1, 6, 2, shade);
         p.hline(2, 3, 3, shade);
@@ -853,7 +1045,7 @@
       const draw = tiles[name];
       if (!draw) throw new Error(`Unknown tile: ${name}`);
       draw(painter(grid));
-      tileCache[name] = toCanvas(grid);
+      tileCache[name] = toCanvas(grid, TILE_RAMPS[name]);
     }
     return tileCache[name];
   };
@@ -868,7 +1060,7 @@
         set[dir] = [0, 1].map((frame) => paintCharacter(spec, dir, frame));
       });
       set.right = set.left.map(mirror);
-      Object.keys(set).forEach((dir) => (set[dir] = set[dir].map(toCanvas)));
+      Object.keys(set).forEach((dir) => (set[dir] = set[dir].map((grid) => toCanvas(grid))));
       charCache.set(key, set);
     }
     return charCache.get(key);

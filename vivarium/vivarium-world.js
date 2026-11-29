@@ -157,7 +157,7 @@
         x: 22,
         y: 7,
         dir: "down",
-        look: look("bird", 1, 0, "cap", { hatShade: 2 }),
+        look: look("bird", "bird", "mustard", "cap", { hatShade: "tanDk", pants: "cocoa" }),
         talk: (g) =>
           g.has("boughtPaper")
             ? ["Read all about it! ...You already did. Go on, mister, scram!"]
@@ -187,14 +187,14 @@
         y: 6,
         dir: "down",
         turns: true,
-        look: look("rabbit", 0, 1, "cloche", { hatShade: 2 }),
+        look: look("rabbit", "rabbit", "rose", "cloche", { hatShade: "teal", pants: "roseDk" }),
         talk: (g) =>
           g.has("heardRadio")
             ? [
                 "Oh! You heard it too, didn't you? On the wireless?",
                 "A creature with no fur, walking around bold as brass. I've locked my door twice. Three times. I lost count.",
               ]
-            : [`Good morning, ${g.name}, dear. You look tired. You always look tired.`, "Do eat something. A frog can't live on coffee."],
+            : [`Good morning, ${g.name}, dear. You look tired. You always look tired.`, `Do eat something. A ${g.species} can't live on coffee.`],
       },
       {
         id: "barker",
@@ -203,10 +203,10 @@
         y: 12,
         dir: "left",
         turns: true,
-        look: look("dog", 1, 2, "police"),
+        look: look("dog", "dog", "navy", "police", { pants: "navyDk" }),
         talk: (g) =>
           g.has("sawStranger")
-            ? ["You look pale, citizen. Paler than usual. For a frog.", "If you saw something, you didn't. That's my advice. Move along."]
+            ? [`You look pale, citizen. Paler than usual. For a ${g.species}.`, "If you saw something, you didn't. That's my advice. Move along."]
             : ["Move along, citizen. Nothing to see here.", "...There's nothing to see here. Right? You'd tell me?"],
       },
       {
@@ -215,7 +215,7 @@
         x: 5,
         y: 11,
         dir: "right",
-        look: look("mouse", 2, 2, "fedora"),
+        look: look("mouse", "mouse", "ash", "fedora", { hatShade: "charcoal", pants: "charcoal" }),
         talk: ["The 7:15 is late.", "The 7:15 is always late. I've been waiting for the 7:15 since 1931."],
       },
     ],
@@ -290,7 +290,7 @@
       "0,2": [{ narr: "Your bed. Still warm. It is calling your name." }, { narr: "No. It's Monday." }],
       "4,0": [{ narr: "7:02 AM. The bus comes at 7:15." }, { narr: "Probably." }],
       "6,0": (g) => [
-        { narr: "A tired frog looks back at you." },
+        { narr: `A tired ${g.species} looks back at you.` },
         { narr: `You straighten your tie. It un-straightens itself. Good morning, ${g.name}.` },
       ],
       "1,0": [{ narr: "Gray morning. Smoke from a hundred chimneys. The city is already awake, and it didn't wait for you." }],
@@ -300,7 +300,7 @@
       "8,1": [{ narr: "The icebox. A jar of pickled crickets and half a lemon." }, { narr: "Breakfast of champions." }],
       "0,3": [{ narr: "ACTUARIAL TABLES, VOL. III. You've read it twice. You're not sure why." }],
       "0,4": [{ narr: "A dusty book with no title. Inside, pictures of tall creatures with bare faces, walking dogs on leashes." }, { narr: "Dogs. On leashes. You close it quickly." }],
-      "6,4": [{ narr: "Your armchair. It has a frog-shaped dent in it." }],
+      "6,4": (g) => [{ narr: `Your armchair. It has a ${g.species}-shaped dent in it.` }],
       "7,4": (g) =>
         g.has("heardRadio")
           ? [{ narr: "The radio is playing a commercial for Crisp Flies. You turn it off." }]
@@ -354,7 +354,7 @@
         y: 1,
         dir: "down",
         turns: true,
-        look: look("bear", 2, 0, "cap", { hatShade: 0 }),
+        look: look("bear", "bear", "cream", "cap", { hatShade: "cream", pants: "slate" }),
         talk: (g) =>
           g.has("sawStranger")
             ? ["Who were you talking to back there, pal? That booth's been empty since I opened."]
@@ -367,7 +367,7 @@
         y: 4,
         dir: "down",
         turns: true,
-        look: look("cat", 1, 0, "cloche", { hatShade: 0 }),
+        look: look("cat", "ginger", "mint", "cloche", { hatShade: "cream", pants: "mintDk" }),
         talk: (g) =>
           g.has("sawStranger")
             ? ["Hon, you're white as a sheet. Sit down a minute.", "You keep staring at that back booth. There's nobody there. There's never anybody there."]
@@ -379,7 +379,7 @@
         x: 7,
         y: 3,
         dir: "up",
-        look: look("pig", 0, 2, "fedora"),
+        look: look("pig", "pig", "cocoa", "fedora", { hatShade: "walnut", pants: "cocoaDk" }),
         talk: (g) =>
           g.has("boughtPaper")
             ? ["Ha! Same paper as me. 'IS IT ONE OF THEM.' Bah.", "Humans. Next they'll say the moon's made of cheese. Which it ISN'T, before you ask."]
@@ -391,7 +391,7 @@
         x: 9,
         y: 5,
         dir: "left",
-        look: look("human", 0, 2, "fedora", { pants: 3 }),
+        look: look("human", "skin", "trench", "fedora", { hatShade: "charcoal", pants: "charcoal" }),
         when: (g) => !g.has("sawStranger"),
         talk: (g) => [
           { narr: "A tall figure sits alone, newspaper raised. A long coat. A hat pulled low." },
@@ -466,7 +466,7 @@
         x: 4,
         y: 2,
         dir: "down",
-        look: look("owl", 1, 2, "none"),
+        look: look("owl", "owl", "oxblood", "none", { pants: "walnut" }),
         talk: (g) =>
           g.has("sawStranger")
             ? [`${g.name}. You look like you've seen a ghost.`, "Mr. Brindle doesn't pay you to see ghosts. He barely pays you to see numbers.", "Take the stairs. Seven flights. It'll clear your head."]
@@ -479,7 +479,7 @@
         y: 1,
         dir: "up",
         turns: true,
-        look: look("mouse", 1, 2, "fedora"),
+        look: look("mouse", "mouse", "slate", "fedora", { hatShade: "cocoa", pants: "slateDk" }),
         talk: ["Elevator's out. Again.", "I've been waiting for it since Tuesday. I'm not sure which Tuesday."],
       },
     ],
@@ -517,7 +517,33 @@
       { narr: "Nobody remembers where the humans went. Nobody really thinks about it anymore." },
       { narr: "Until today." },
     ],
-    // The player's own frog - hat and coat are chosen when they start.
-    playerLook: (choice) => look("frog", 1, choice.coat === "light" ? 0 : 2, choice.hat || "fedora", { pants: 2 }),
+    // Who the player can be: species -> the word the story uses, and the
+    // fur/feather colour. Saves from before species existed are frogs.
+    species: {
+      frog: { label: "Frog", fur: "frog" },
+      raccoon: { label: "Raccoon", fur: "raccoon" },
+      duck: { label: "Duck", fur: "duck" },
+      bear: { label: "Bear", fur: "bear" },
+      cat: { label: "Cat", fur: "tabby" },
+      dog: { label: "Dog", fur: "dog" },
+      penguin: { label: "Penguin", fur: "penguin" },
+    },
+    // The player's own character - species, hat and coat are chosen when
+    // they start. (Early saves stored coat "dark" / "light"; still works.)
+    playerLook: (choice) => {
+      const kind = window.VivariumWorld.species[choice.species] ? choice.species : "frog";
+      const coats = {
+        dark: ["navy", "charcoal"],
+        navy: ["navy", "charcoal"],
+        light: ["sand", "tanDk"],
+        tweed: ["cocoa", "walnut"],
+        gray: ["ash", "charcoal"],
+        olive: ["olive", "oliveDk"],
+      };
+      const [coat, pants] = coats[choice.coat] || coats.navy;
+      const hatColours = { fedora: "walnut", cap: "ash", cloche: "oxblood" };
+      const hat = choice.hat || "fedora";
+      return look(kind, window.VivariumWorld.species[kind].fur, coat, hat, { pants, hatShade: hatColours[hat] || "walnut" });
+    },
   };
 })();

@@ -41,6 +41,9 @@
   const onlineEl = $("viv-online");
   const saveStatusEl = $("viv-save-status");
   const whoEl = $("viv-who");
+  const chatFormEl = $("viv-chat-form");
+  const chatInputEl = $("viv-chat-input");
+  const chatLogEl = $("viv-chat-log");
 
   const escapeHtml = (value) =>
     String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -85,12 +88,19 @@
     banner: null,
     npcDirs: {},
     others: new Map(),
+    bubbles: new Map(), // "me" or a player's uid -> { text, until }
+    chatLog: [],
   };
 
   const api = {
     has: (flag) => Boolean(game.flags[flag]),
     get name() {
       return game.name;
+    },
+    // The word the story uses for you: "frog", "raccoon"...
+    get species() {
+      const kind = WORLD.species[(game.lookChoice || {}).species] || WORLD.species.frog;
+      return kind.label.toLowerCase();
     },
   };
 
@@ -418,6 +428,12 @@
       game.path = [];
       return;
     }
+    if ((event.key === "t" || event.key === "T" || event.key === "/") && chatInputEl && !game.dialogue) {
+      event.preventDefault();
+      held.length = 0;
+      chatInputEl.focus();
+      return;
+    }
     if (["z", "Z", "Enter", " "].includes(event.key)) {
       event.preventDefault();
       if (!event.repeat) pressA();
@@ -611,6 +627,53 @@
     text(name, gx + TILE / 2, gy - 6, 3.5, P[0], "center");
   };
 
+  // A cream speech bubble with a little tail, centred over a character
+  // whose sprite's top-left is (gx, gy). Kept inside the screen edges.
+  const BUBBLE_TEXT = 4;
+  // Work out where a bubble goes (without drawing it), so bubbles from
+  // players standing close together can be stacked instead of overlapping.
+  const layoutBubble = (str, gx, gy) => {
+    ctx.font = `${BUBBLE_TEXT * SCALE}px ${FONT}`;
+    const maxW = 84;
+    const words = str.split(" ");
+    const lines = [];
+    let line = "";
+    words.forEach((word) => {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width / SCALE > maxW && line) {
+        lines.push(line);
+        line = word;
+      } else line = test;
+    });
+    if (line) lines.push(line);
+    if (lines.length > 4) {
+      lines.length = 4;
+      lines[3] = `${lines[3].slice(0, -1)}…`;
+    }
+    const textW = Math.max(...lines.map((l) => ctx.measureText(l).width / SCALE));
+    const w = Math.ceil(textW) + 6;
+    const h = lines.length * 6 + 4;
+    const cx = gx + TILE / 2;
+    const x = Math.max(1, Math.min(VIEW_W * TILE - w - 1, Math.round(cx - w / 2)));
+    const y = Math.max(1, gy - h - 4);
+    return { lines, x, y, w, h, cx };
+  };
+
+  const drawBubble = ({ lines, x, y, w, h, cx }) => {
+    ctx.font = `${BUBBLE_TEXT * SCALE}px ${FONT}`;
+    ctx.fillStyle = P[3];
+    ctx.fillRect(x * SCALE, y * SCALE, w * SCALE, h * SCALE);
+    ctx.fillStyle = P[0];
+    ctx.fillRect((x + 1) * SCALE - 2, (y + 1) * SCALE - 2, (w - 2) * SCALE + 4, (h - 2) * SCALE + 4);
+    // tail
+    const tx = Math.max(x + 2, Math.min(x + w - 4, Math.round(cx - 1)));
+    ctx.fillStyle = P[3];
+    ctx.fillRect(tx * SCALE, (y + h) * SCALE - 2, 2 * SCALE, 2 * SCALE);
+    ctx.fillStyle = P[0];
+    ctx.fillRect(tx * SCALE + 2, (y + h - 1) * SCALE, 2 * SCALE - 4, SCALE + 2);
+    lines.forEach((l, i) => text(l, x + 3, y + 2.5 + i * 6, BUBBLE_TEXT, P[3]));
+  };
+
   const draw = (now) => {
     const r = room();
     const cam = camera();
@@ -647,11 +710,11 @@
     });
     game.others.forEach((o) => {
       if (o.room !== game.room) return;
-      actors.push({ y: o.py, gx: o.px, look: o.look, dir: o.dir, frame: o.moving && Math.floor(o.walk / (TILE / 2)) % 2 === 0 ? 1 : 0, tag: o.name });
+      actors.push({ y: o.py, gx: o.px, look: o.look, dir: o.dir, frame: o.moving && Math.floor(o.walk / (TILE / 2)) % 2 === 0 ? 1 : 0, tag: o.name, id: o.id });
     });
     const [ppx, ppy] = playerPixel();
     const p = game.player;
-    actors.push({ y: ppy, gx: ppx, look: game.look, dir: p.dir, frame: p.moving && p.t < STEP_MS / 2 ? 1 : 0, me: true });
+    actors.push({ y: ppy, gx: ppx, look: game.look, dir: p.dir, frame: p.moving && p.t < STEP_MS / 2 ? 1 : 0, me: true, id: "me" });
     actors.sort((a, b) => a.y - b.y || (a.me ? 1 : -1));
     actors.forEach((a) => {
       const sprites = ART.characterSprites(a.look);
@@ -660,6 +723,36 @@
     actors.forEach((a) => {
       if (a.tag) nameTag(a.tag, Math.round(a.gx - cam.x), Math.round(a.y - cam.y) - 2);
     });
+    // Speech bubbles go on top of everything except dialogue boxes. Lowest
+    // on screen is placed first; any bubble that would overlap one already
+    // placed is lifted above it.
+    const placed = [];
+    actors
+      .slice()
+      .sort((a, b) => b.y - a.y)
+      .forEach((a) => {
+        const bubble = a.id && game.bubbles.get(a.id);
+        if (!bubble) return;
+        if (now > bubble.until) {
+          game.bubbles.delete(a.id);
+          return;
+        }
+        const b = layoutBubble(bubble.text, Math.round(a.gx - cam.x), Math.round(a.y - cam.y) - 2 - (a.tag ? 8 : 0));
+        let moved = true;
+        while (moved) {
+          moved = false;
+          for (const o of placed) {
+            const overlaps = b.x < o.x + o.w && o.x < b.x + b.w && b.y < o.y + o.h + 2 && o.y < b.y + b.h + 2;
+            if (overlaps && b.y > 1) {
+              b.y = Math.max(1, o.y - b.h - 3);
+              moved = true;
+            }
+          }
+          if (b.y <= 1) break;
+        }
+        placed.push(b);
+      });
+    placed.reverse().forEach(drawBubble);
 
     // Room name banner
     if (game.banner && now < game.banner.until && !game.dialogue) {
@@ -789,6 +882,49 @@
     onlineEl.innerHTML = rows.join("");
   };
 
+  // --- Chat ---
+  // Saying something writes { text, id } to your own presence/{uid}/say.
+  // Everyone in the same room sees it as a speech bubble over your head
+  // and a line in their "Chat nearby" log. The next position update
+  // overwrites the presence doc (dropping "say"), which is fine - each
+  // viewer already showed the bubble when it arrived.
+  const CHAT_MAX = 80;
+  const CHAT_LOG_MAX = 8;
+  let lastChatAt = 0;
+
+  const bubbleMs = (text) => Math.min(9000, 3500 + text.length * 70);
+
+  const showBubble = (who, text) => {
+    game.bubbles.set(who, { text, until: performance.now() + bubbleMs(text) });
+  };
+
+  const addChatLog = (name, text) => {
+    game.chatLog.push({ name, text });
+    if (game.chatLog.length > CHAT_LOG_MAX) game.chatLog.shift();
+    if (!chatLogEl) return;
+    chatLogEl.innerHTML = game.chatLog
+      .map((line) => `<li><strong>${escapeHtml(line.name)}:</strong> ${escapeHtml(line.text)}</li>`)
+      .join("");
+    chatLogEl.scrollTop = chatLogEl.scrollHeight;
+  };
+
+  const sendChat = (raw) => {
+    const text = String(raw || "").replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
+    if (!text || !running) return false;
+    const now = performance.now();
+    if (now - lastChatAt < 1200) return false; // no spamming
+    lastChatAt = now;
+    showBubble("me", text);
+    addChatLog(game.name, text);
+    if (presenceRef) {
+      presenceRef
+        .child("say")
+        .set({ text, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, at: firebase.database.ServerValue.TIMESTAMP })
+        .catch(() => {});
+    }
+    return true;
+  };
+
   const upsertOther = (snap) => {
     if (snap.key === user.uid) return;
     const v = snap.val();
@@ -800,7 +936,32 @@
     if (existing && existing.room === v.room) {
       Object.assign(existing, { x: v.x, y: v.y, dir: DIRS[v.dir] ? v.dir : "down", look, name });
     } else {
-      game.others.set(snap.key, { name, look, room: v.room, x: v.x, y: v.y, px: v.x * TILE, py: v.y * TILE, dir: DIRS[v.dir] ? v.dir : "down", walk: 0, moving: false });
+      game.others.set(snap.key, {
+        id: snap.key,
+        name,
+        look,
+        room: v.room,
+        x: v.x,
+        y: v.y,
+        px: v.x * TILE,
+        py: v.y * TILE,
+        dir: DIRS[v.dir] ? v.dir : "down",
+        walk: 0,
+        moving: false,
+        lastSayId: existing ? existing.lastSayId : null,
+      });
+    }
+    const other = game.others.get(snap.key);
+    const say = v.say;
+    if (say && typeof say.text === "string" && say.id && say.id !== other.lastSayId) {
+      other.lastSayId = say.id;
+      // Skip old lines (e.g. someone who spoke a while ago, then you joined).
+      const fresh = typeof say.at !== "number" || Math.abs(Date.now() - say.at) < 20000;
+      if (fresh && v.room === game.room) {
+        const text = say.text.slice(0, CHAT_MAX);
+        showBubble(snap.key, text);
+        addChatLog(name, text);
+      }
     }
     renderOnline();
   };
@@ -861,10 +1022,30 @@
     screenEl.focus();
   };
 
+  if (chatFormEl) {
+    chatFormEl.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (sendChat(chatInputEl.value)) chatInputEl.value = "";
+      // Back to walking around, unless you're on a phone (keeps the
+      // keyboard up so you can keep chatting).
+      if (!window.matchMedia("(pointer: coarse)").matches) screenEl.focus();
+    });
+    chatInputEl.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        chatInputEl.blur();
+        screenEl.focus();
+      }
+    });
+    chatInputEl.addEventListener("focus", () => (held.length = 0));
+  }
+
   const stopGame = () => {
     running = false;
     stopPresence();
     held.length = 0;
+    game.bubbles.clear();
+    game.chatLog = [];
+    if (chatLogEl) chatLogEl.innerHTML = "";
     game.dialogue = null;
     game.room = null;
     gameEl.hidden = true;
@@ -874,15 +1055,18 @@
 
   const creatorPreview = $("viv-creator-preview");
   const creatorName = $("viv-creator-name");
+  const creatorSpecies = $("viv-creator-species");
   const creatorHat = $("viv-creator-hat");
   const creatorCoat = $("viv-creator-coat");
+
+  const creatorChoice = () => ({ species: creatorSpecies.value, hat: creatorHat.value, coat: creatorCoat.value });
 
   const drawPreview = () => {
     const pctx = creatorPreview.getContext("2d");
     pctx.imageSmoothingEnabled = false;
     pctx.fillStyle = P[1];
     pctx.fillRect(0, 0, creatorPreview.width, creatorPreview.height);
-    const sprites = ART.characterSprites(WORLD.playerLook({ hat: creatorHat.value, coat: creatorCoat.value }));
+    const sprites = ART.characterSprites(WORLD.playerLook(creatorChoice()));
     const size = creatorPreview.height - 16;
     ["down", "left", "up"].forEach((dir, i) => pctx.drawImage(sprites[dir][0], 8 + i * (size + 8), 8, size, size));
   };
@@ -895,7 +1079,7 @@
     drawPreview();
   };
 
-  [creatorHat, creatorCoat].forEach((el) => el.addEventListener("change", drawPreview));
+  [creatorSpecies, creatorHat, creatorCoat].forEach((el) => el.addEventListener("change", drawPreview));
 
   $("viv-creator-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -904,7 +1088,7 @@
       creatorName.focus();
       return;
     }
-    startGame({ name, look: { hat: creatorHat.value, coat: creatorCoat.value }, ...WORLD.start, flags: {} }, true);
+    startGame({ name, look: creatorChoice(), ...WORLD.start, flags: {} }, true);
   });
 
   // --- Sign in / create account ---
@@ -950,6 +1134,24 @@
     if (running && dirty) saveGame();
     stopGame();
     await auth.signOut();
+  });
+
+  // Restart Story: delete this player's save and go back to making a
+  // character. Stopping the game first means nothing re-saves behind it.
+  $("viv-restart").addEventListener("click", async () => {
+    if (!user) return;
+    const ok = window.confirm(
+      "Restart your story?\n\nThis wipes your progress - where you are, everything you've found out - and you'll pick a new character. It can't be undone."
+    );
+    if (!ok) return;
+    stopGame();
+    try {
+      if (saveEnabled) await saveRef().remove();
+      showStatus("");
+    } catch (error) {
+      showStatus(`Couldn't wipe your old save (${error.message}). Starting fresh anyway.`, true);
+    }
+    showCreator();
   });
 
   auth.onAuthStateChanged(async (signedIn) => {

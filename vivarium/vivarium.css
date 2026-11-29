@@ -322,6 +322,64 @@ body[data-page="vivarium"] [hidden] {
   font-size: 0.8rem;
 }
 
+/* --- Chat --- */
+
+.viv-chat {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.viv-chat input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--viv-brass-dim);
+  border-radius: 0;
+  background: var(--viv-ink);
+  color: var(--viv-paper);
+  font: inherit;
+}
+
+.viv-chat input:focus {
+  outline: 2px solid var(--viv-brass);
+  outline-offset: 1px;
+}
+
+.viv-chat-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.3rem;
+  max-height: 11rem;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  color: var(--viv-muted);
+  overflow-wrap: anywhere;
+}
+
+.viv-chat-log:empty::before {
+  content: "Nobody's said anything yet.";
+  font-style: italic;
+}
+
+.viv-chat-log strong {
+  color: var(--viv-paper);
+}
+
+.viv-chat-hint {
+  font-size: 0.75rem;
+}
+
+.viv-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .viv-side {
   display: grid;
   gap: 1rem;

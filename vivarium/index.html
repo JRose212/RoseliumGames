@@ -72,14 +72,25 @@
         <p class="viv-status" id="viv-auth-message" hidden></p>
       </section>
 
-      <!-- First time: make your frog -->
+      <!-- First time: make your character -->
       <section class="viv-card" id="viv-creator" hidden>
         <h2>Who are you?</h2>
-        <p>You're a frog. You work nine to five at Brindle &amp; Sons Insurance. You take the bus. You are very, very tired.</p>
+        <p>Whatever you are, you work nine to five at Brindle &amp; Sons Insurance. You take the bus. You are very, very tired.</p>
         <form class="viv-form viv-creator-form" id="viv-creator-form">
-          <canvas id="viv-creator-preview" width="272" height="96" aria-label="Your frog, from the front, side and back"></canvas>
+          <canvas id="viv-creator-preview" width="272" height="96" aria-label="Your character, from the front, side and back"></canvas>
           <label>Name
             <input type="text" id="viv-creator-name" maxlength="16" required />
+          </label>
+          <label>You are a…
+            <select id="viv-creator-species">
+              <option value="frog">Frog</option>
+              <option value="raccoon">Raccoon</option>
+              <option value="duck">Duck</option>
+              <option value="bear">Bear</option>
+              <option value="cat">Cat</option>
+              <option value="dog">Dog</option>
+              <option value="penguin">Penguin</option>
+            </select>
           </label>
           <label>Hat
             <select id="viv-creator-hat">
@@ -91,7 +102,10 @@
           </label>
           <label>Coat
             <select id="viv-creator-coat">
-              <option value="dark">Dark wool</option>
+              <option value="navy">Navy wool</option>
+              <option value="tweed">Brown tweed</option>
+              <option value="gray">Gray flannel</option>
+              <option value="olive">Olive gabardine</option>
               <option value="light">Light linen</option>
             </select>
           </label>
@@ -107,6 +121,11 @@
           <div class="viv-bezel">
             <canvas id="viv-screen" width="640" height="576" tabindex="0" aria-label="Vivarium game screen"></canvas>
           </div>
+          <form class="viv-chat" id="viv-chat-form" autocomplete="off">
+            <label class="viv-sr-only" for="viv-chat-input">Say something to players nearby</label>
+            <input type="text" id="viv-chat-input" maxlength="80" placeholder="Say something… (press T)" enterkeyhint="send" />
+            <button type="submit" class="viv-btn">Say</button>
+          </form>
           <div class="viv-pad" aria-label="On-screen controls">
             <div class="viv-dpad">
               <button type="button" class="viv-dpad-btn viv-dpad-up" data-viv-dir="up" aria-label="Up">▲</button>
@@ -126,11 +145,19 @@
             <p class="viv-side-label">Playing as</p>
             <p class="viv-who" id="viv-who"></p>
             <p class="viv-save-status" id="viv-save-status">Progress saves automatically.</p>
-            <button type="button" class="viv-btn viv-btn--ghost" id="viv-signout">Sign Out</button>
+            <div class="viv-form-buttons">
+              <button type="button" class="viv-btn viv-btn--ghost" id="viv-signout">Sign Out</button>
+              <button type="button" class="viv-link-btn" id="viv-restart">Restart story</button>
+            </div>
           </div>
           <div class="viv-card viv-card--tight">
             <p class="viv-side-label">On Elm Street now</p>
             <ul class="viv-online" id="viv-online"></ul>
+          </div>
+          <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">Chat nearby</p>
+            <ul class="viv-chat-log" id="viv-chat-log"></ul>
+            <p class="viv-chat-hint">Only players in the same place as you can hear you.</p>
           </div>
           <div class="viv-card viv-card--tight">
             <p class="viv-side-label">Controls</p>
@@ -138,6 +165,7 @@
               <li><kbd>Arrows</kbd> / <kbd>WASD</kbd> walk</li>
               <li><kbd>Z</kbd> / <kbd>Enter</kbd> talk, examine, next</li>
               <li><kbd>X</kbd> back</li>
+              <li><kbd>T</kbd> chat, <kbd>Esc</kbd> stop typing</li>
               <li>Or click anything on screen to walk to it and interact.</li>
             </ul>
           </div>
