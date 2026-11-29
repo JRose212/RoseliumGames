@@ -437,7 +437,7 @@
     name: "Brindle & Sons Insurance",
     map: [
       "SwVwwKwwLw",
-      "P........P",
+      ".P.......P",
       "..........",
       "...TYT....",
       "..........",
@@ -497,7 +497,7 @@
               { set: "deviceBuzzed" },
             ]
           : [{ narr: "A black telephone. It's polished so well you can see your own tired face in it." }],
-      "0,1": [{ narr: "A potted fern. It is doing better than you." }],
+      "1,1": [{ narr: "A potted fern. It is doing better than you." }],
       "9,1": [{ narr: "A potted fern. Someone has been watering it with coffee." }],
       "0,5": [{ narr: "A potted fern. There is a tiny 'Employee of the Month' ribbon tied to it." }],
       "9,5": [{ narr: "A potted fern. It's plastic. You've worked here four years and only just noticed." }],
