@@ -3092,3 +3092,30 @@ body[data-page^="pokemon-"] .jump-nav a.challenge-nav--glow {
   align-items: center;
   gap: 0.4rem;
 }
+
+/* One-time announcement popup (pokemon-chat.js) */
+
+.announcement-panel {
+  position: relative;
+  max-width: 560px;
+}
+
+.announcement-kicker {
+  margin: 0 0 0.35rem;
+  color: var(--accent-strong);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.announcement-panel h2 {
+  margin-top: 0;
+  padding-right: 2rem;
+}
+
+.announcement-list {
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+}

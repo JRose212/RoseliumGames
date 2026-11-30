@@ -396,10 +396,70 @@
     );
   };
 
-  auth.onAuthStateChanged(() => {
+  // One-time "what's new" announcement, shown the first time a manager
+  // opens any Pokéball page while signed in. Seen-state lives on their own
+  // users/{uid} doc (seenAnnouncements.{id}), so it's once per manager
+  // across every device, not once per browser. It's marked seen as soon as
+  // it's shown, so it never comes back. For a future announcement, change
+  // the id and the text.
+  const ANNOUNCEMENT_ID = "exhibitionChallenges";
+  let announcementCheckedFor = null;
+
+  const showAnnouncement = (uid) => {
+    if (announcementCheckedFor === uid) return;
+    announcementCheckedFor = uid;
+    const userRef = db.collection("users").doc(uid);
+    Promise.all([userRef.get(), db.collection("teams").doc(uid).get()])
+      .then(([userDoc, teamDoc]) => {
+        if (!teamDoc.exists) return; // managers only
+        const seen = (userDoc.exists && userDoc.data().seenAnnouncements) || {};
+        if (seen[ANNOUNCEMENT_ID]) return;
+        userRef
+          .set({ seenAnnouncements: { [ANNOUNCEMENT_ID]: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true })
+          .catch(() => {});
+        if (document.body.dataset.page === "pokemon-challenges") return; // already here
+
+        const modal = document.createElement("div");
+        modal.className = "slot-picker-modal";
+        modal.innerHTML = `
+          <div class="card slot-picker-panel announcement-panel" role="dialog" aria-modal="true" aria-labelledby="announcement-title">
+            <button type="button" class="poke-detail-close-btn" data-close aria-label="Close">✕</button>
+            <p class="announcement-kicker">New in Fantasy Pokéball</p>
+            <h2 id="announcement-title">⚔️ Exhibition Challenges</h2>
+            <p>There's a new <strong>Challenges</strong> tab, right next to Coordinator. Challenge any team you've already played, or one you won't face this regular season, to a one-off exhibition game.</p>
+            <ul class="announcement-list">
+              <li>Pick an opponent and set your lineup from your current roster. Any Pokémon can play any slot, bench included.</li>
+              <li>They set their lineup blind and accept, or decline. Neither of you sees the other's lineup.</li>
+              <li>Challenges expire after 3 days, and you can have one out at a time.</li>
+              <li>No ties, no injuries, no training bonuses, and nothing counts toward your record or season stats. The league sees the final score; only the two of you see the box score and drive summary.</li>
+            </ul>
+            <p>Got a rematch you've been itching for? Go throw down the gauntlet.</p>
+            <div class="challenge-modal-actions">
+              <a class="btn" href="pokemon-challenges.html">Try It Out</a>
+              <button type="button" class="btn btn-secondary" data-close>Maybe Later</button>
+            </div>
+          </div>`;
+        const close = () => modal.remove();
+        modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+        modal.addEventListener("click", (event) => {
+          if (event.target === modal) close();
+        });
+        document.addEventListener("keydown", function onKey(event) {
+          if (event.key !== "Escape") return;
+          close();
+          document.removeEventListener("keydown", onKey);
+        });
+        document.body.appendChild(modal);
+      })
+      .catch(() => {});
+  };
+
+  auth.onAuthStateChanged((user) => {
     subscribe();
     subscribeTradeBadge();
     subscribeChallengeGlow();
+    if (user) showAnnouncement(user.uid);
+    else announcementCheckedFor = null;
   });
 
   formEl.addEventListener("submit", async (event) => {
