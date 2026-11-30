@@ -523,6 +523,18 @@
       p.rect(2, 7, 2, 6, 2);
       p.rect(12, 7, 2, 6, 2);
     },
+    trunk: (p) => {
+      // A steamer trunk - home storage.
+      ground.floorWood(p);
+      p.rect(1, 4, 14, 11, 3);
+      p.rect(2, 5, 12, 9, 2);
+      p.hline(2, 5, 12, 1);
+      p.hline(2, 8, 12, 3);
+      p.vline(5, 5, 9, 1);
+      p.vline(10, 5, 9, 1);
+      p.rect(7, 8, 2, 2, "mustard");
+      p.px(7, 9, "mustardDk");
+    },
     radioTable: (p) => {
       ground.floorWood(p);
       p.rect(2, 7, 12, 3, 3);
@@ -698,6 +710,7 @@
   ramp(["bookshelf"], ["cream", "mustard", "oxblood", "walnut"]);
   ramp(["armchair"], ["cream", "rose", "oxblood", "oxbloodDk"]);
   ramp(["radioTable"], ["butter", "tan", "cocoa", "walnut"]);
+  ramp(["trunk"], ["butter", "tan", "walnut", "cocoaDk"]);
   ramp(["rug"], ["butter", "mustard", "oxblood", "oxbloodDk"]);
   ramp(["doormat", "officeMat", "dinerDoormat"], ["cream", "sand", "umber", "walnut"]);
   ramp(["stool"], ["cream", "oxblood", "charcoal", "ink"]);

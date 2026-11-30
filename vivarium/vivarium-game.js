@@ -76,10 +76,16 @@
   let dirty = false;
   let lastSaveAt = 0;
 
+  const BAG_MAX = 4;
+  const HOME_MAX = 20;
+
   const game = {
     name: "",
     look: null,
     flags: {},
+    bag: [], // item ids, at most BAG_MAX
+    home: [], // item ids in the trunk at home, at most HOME_MAX
+    storageOpen: false,
     room: null,
     player: { x: 0, y: 0, dir: "down", fromX: 0, fromY: 0, moving: false, t: 0, step: 0 },
     path: [],
@@ -94,6 +100,11 @@
 
   const api = {
     has: (flag) => Boolean(game.flags[flag]),
+    carrying: (item) => game.bag.includes(item),
+    owns: (item) => game.bag.includes(item) || game.home.includes(item),
+    get bagFull() {
+      return game.bag.length >= BAG_MAX;
+    },
     get name() {
       return game.name;
     },
@@ -116,6 +127,38 @@
     if (game.flags[flag]) return;
     game.flags[flag] = true;
     dirty = true;
+    saveGame();
+  };
+
+  // --- Inventory ---
+
+  const itemName = (id) => (WORLD.items[id] ? WORLD.items[id].name : id);
+
+  // Story gives: backpack first; if it's full, the item waits in the trunk
+  // at home. Returns the line of narration to show.
+  const giveItem = (id) => {
+    if (!WORLD.items[id]) return null;
+    dirty = true;
+    if (game.bag.length < BAG_MAX) {
+      game.bag.push(id);
+      renderBag();
+      saveGame();
+      return `(${itemName(id)} - into your backpack.)`;
+    }
+    if (game.home.length < HOME_MAX) {
+      game.home.push(id);
+      saveGame();
+      return `(Your backpack's full. The ${itemName(id)} will be waiting in the trunk at home.)`;
+    }
+    return `(No room in your backpack or your trunk. You have to leave the ${itemName(id)} behind.)`;
+  };
+
+  const takeItem = (id) => {
+    const from = game.bag.includes(id) ? game.bag : game.home.includes(id) ? game.home : null;
+    if (!from) return;
+    from.splice(from.indexOf(id), 1);
+    dirty = true;
+    renderBag();
     saveGame();
   };
 
@@ -342,6 +385,19 @@
         setFlag(item.set);
         continue;
       }
+      if (item && item.give) {
+        const line = giveItem(item.give);
+        if (line) d.queue.unshift({ narr: line });
+        continue;
+      }
+      if (item && item.take) {
+        takeItem(item.take);
+        continue;
+      }
+      if (item && item.openStorage) {
+        d.openStorage = true;
+        continue;
+      }
       let speaker = d.speaker;
       let text = item;
       let options = null;
@@ -373,6 +429,7 @@
       return;
     }
     game.dialogue = null;
+    if (d.openStorage) openStorage();
   };
 
   const advanceDialogue = () => {
@@ -402,11 +459,15 @@
   };
 
   const pressA = () => {
-    if (!running || game.fade) return;
+    if (!running || game.fade || game.storageOpen) return;
     if (game.dialogue) advanceDialogue();
     else if (!game.player.moving) interact();
   };
   const pressB = () => {
+    if (game.storageOpen) {
+      closeStorage();
+      return;
+    }
     if (!running || !game.dialogue) return;
     const c = game.dialogue.current;
     if (c.options && c.shown >= c.total) game.dialogue.choice = c.options.length - 1;
@@ -425,6 +486,13 @@
 
   window.addEventListener("keydown", (event) => {
     if (!running || typing(event)) return;
+    if (game.storageOpen) {
+      if (["x", "X", "Escape"].includes(event.key)) {
+        event.preventDefault();
+        closeStorage();
+      }
+      return;
+    }
     const dir = KEY_DIRS[event.key];
     if (dir) {
       event.preventDefault();
@@ -487,7 +555,7 @@
 
   // Click / tap the screen.
   screenEl.addEventListener("pointerdown", (event) => {
-    if (!running || game.fade) return;
+    if (!running || game.fade || game.storageOpen) return;
     const rect = screenEl.getBoundingClientRect();
     const gx = ((event.clientX - rect.left) / rect.width) * VIEW_W * TILE;
     const gy = ((event.clientY - rect.top) / rect.height) * VIEW_H * TILE;
@@ -533,7 +601,7 @@
     if (game.dialogue) {
       const c = game.dialogue.current;
       if (c && c.shown < c.total) c.shown = Math.min(c.total, c.shown + dt * 0.06);
-    } else if (!p.moving && !game.fade) {
+    } else if (!p.moving && !game.fade && !game.storageOpen) {
       const dir = held[held.length - 1];
       if (dir) {
         tryMove(dir);
@@ -853,6 +921,9 @@
         y: p.y,
         dir: p.dir,
         flags: game.flags,
+        // The database drops empty lists, so `v` marks "has an inventory"
+        // - a missing bag/home then really does mean empty.
+        inv: { v: 1, bag: game.bag, home: game.home },
         updatedAt: firebase.database.ServerValue.TIMESTAMP,
       })
       .then(() => {
@@ -1010,16 +1081,127 @@
   // Starting up: sign-in -> load save (or make a character) -> play
   // ------------------------------------------------------------------
 
+  // ------------------------------------------------------------------
+  // Backpack panel + home trunk
+  // ------------------------------------------------------------------
+
+  const bagListEl = $("viv-bag");
+  const bagCountEl = $("viv-bag-count");
+  const storageEl = $("viv-storage");
+  const storageBagEl = $("viv-storage-bag");
+  const storageHomeEl = $("viv-storage-home");
+  const storageBagCountEl = $("viv-storage-bag-count");
+  const storageHomeCountEl = $("viv-storage-home-count");
+
+  const knownItems = (list) => (Array.isArray(list) ? list : Object.values(list || {})).filter((id) => WORLD.items[id]);
+
+  const loadInventory = (save) => {
+    if (save.inv && save.inv.v) {
+      game.bag = knownItems(save.inv.bag).slice(0, BAG_MAX);
+      game.home = knownItems(save.inv.home).slice(0, HOME_MAX);
+      return;
+    }
+    // New game, or a save from before inventories: fill the trunk, and
+    // hand back anything the story already gave you.
+    game.home = [...WORLD.homeStart];
+    game.bag = [];
+    if (game.flags.hasDevice) game.bag.push("device");
+    if (game.flags.boughtPaper) game.bag.push("newspaper");
+    dirty = true;
+  };
+
+  const examineItem = (id) => {
+    if (!running || game.dialogue || game.storageOpen || game.fade) return;
+    const item = WORLD.items[id];
+    if (item) startDialogue([{ narr: `${item.name}. ${item.about}` }], null);
+    screenEl.focus();
+  };
+
+  const slotsHtml = (list, max, action) =>
+    Array.from({ length: max }, (_, i) => {
+      const id = list[i];
+      if (!id) return `<li class="viv-slot viv-slot--empty">empty</li>`;
+      return `<li class="viv-slot"><button type="button" class="viv-slot-btn" data-${action}="${i}" title="${escapeHtml(WORLD.items[id].about)}">${escapeHtml(itemName(id))}</button></li>`;
+    }).join("");
+
+  const renderBag = () => {
+    if (bagListEl) {
+      bagCountEl.textContent = `${game.bag.length}/${BAG_MAX}`;
+      bagListEl.innerHTML = slotsHtml(game.bag, BAG_MAX, "examine");
+      bagListEl.querySelectorAll("[data-examine]").forEach((btn) =>
+        btn.addEventListener("click", () => examineItem(game.bag[Number(btn.dataset.examine)]))
+      );
+    }
+    if (game.storageOpen) renderStorage();
+  };
+
+  const renderStorage = () => {
+    storageBagCountEl.textContent = `${game.bag.length}/${BAG_MAX}`;
+    storageHomeCountEl.textContent = `${game.home.length}/${HOME_MAX}`;
+    storageBagEl.innerHTML = slotsHtml(game.bag, BAG_MAX, "stash");
+    storageHomeEl.innerHTML = slotsHtml(game.home, HOME_MAX, "grab");
+    storageBagEl.querySelectorAll("[data-stash]").forEach((btn) => {
+      btn.disabled = game.home.length >= HOME_MAX;
+      btn.addEventListener("click", () => moveItem(game.bag, game.home, Number(btn.dataset.stash), HOME_MAX));
+    });
+    storageHomeEl.querySelectorAll("[data-grab]").forEach((btn) => {
+      btn.disabled = game.bag.length >= BAG_MAX;
+      btn.addEventListener("click", () => moveItem(game.home, game.bag, Number(btn.dataset.grab), BAG_MAX));
+    });
+  };
+
+  const moveItem = (from, to, index, max) => {
+    if (to.length >= max || !from[index]) return;
+    to.push(from.splice(index, 1)[0]);
+    dirty = true;
+    renderBag();
+    renderStorage();
+    saveGame();
+  };
+
+  const openStorage = () => {
+    if (!storageEl) return;
+    held.length = 0;
+    game.path = [];
+    game.storageOpen = true;
+    storageEl.hidden = false;
+    renderStorage();
+    const first = storageEl.querySelector("button");
+    if (first) first.focus();
+  };
+
+  const closeStorage = () => {
+    if (!game.storageOpen) return;
+    game.storageOpen = false;
+    storageEl.hidden = true;
+    screenEl.focus();
+  };
+
+  if (storageEl) {
+    $("viv-storage-close").addEventListener("click", closeStorage);
+    storageEl.addEventListener("click", (event) => {
+      if (event.target === storageEl) closeStorage();
+    });
+    storageEl.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        closeStorage();
+      }
+    });
+  }
+
   const startGame = (save, isNew) => {
     game.name = save.name;
     game.lookChoice = save.look || { hat: "fedora", coat: "dark" };
     game.look = WORLD.playerLook(game.lookChoice);
     game.flags = save.flags || {};
+    loadInventory(save);
     const spot = WORLD.rooms[save.room] ? save : WORLD.start;
     authCardEl.hidden = true;
     creatorEl.hidden = true;
     gameEl.hidden = false;
     whoEl.textContent = game.name;
+    renderBag();
     enterRoom({ room: spot.room, x: spot.x, y: spot.y, dir: spot.dir }, { showBanner: false });
     game.banner = { text: room().name, sub: WORLD.dayLabel, until: performance.now() + 3500 };
     running = true;
@@ -1048,6 +1230,7 @@
   }
 
   const stopGame = () => {
+    closeStorage();
     running = false;
     stopPresence();
     held.length = 0;

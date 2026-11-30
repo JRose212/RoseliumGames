@@ -141,6 +141,11 @@
             </div>
           </div>
           <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">Backpack <span class="viv-count" id="viv-bag-count"></span></p>
+            <ul class="viv-slots" id="viv-bag"></ul>
+            <p class="viv-chat-hint">Click an item to look at it. Spare room is in the trunk at home.</p>
+          </div>
+          <div class="viv-card viv-card--tight">
             <p class="viv-side-label">On Elm Street now</p>
             <ul class="viv-online" id="viv-online"></ul>
           </div>
@@ -162,6 +167,27 @@
         </aside>
       </section>
     </main>
+
+    <!-- Home trunk: move items between the backpack and home storage -->
+    <div class="viv-storage" id="viv-storage" hidden>
+      <div class="viv-card viv-storage-panel" role="dialog" aria-modal="true" aria-labelledby="viv-storage-title">
+        <h2 id="viv-storage-title">The Trunk</h2>
+        <p>Click an item to move it across.</p>
+        <div class="viv-storage-cols">
+          <div>
+            <p class="viv-side-label">Backpack <span class="viv-count" id="viv-storage-bag-count"></span></p>
+            <ul class="viv-slots" id="viv-storage-bag"></ul>
+          </div>
+          <div>
+            <p class="viv-side-label">Trunk at home <span class="viv-count" id="viv-storage-home-count"></span></p>
+            <ul class="viv-slots viv-slots--home" id="viv-storage-home"></ul>
+          </div>
+        </div>
+        <div class="viv-form-buttons">
+          <button type="button" class="viv-btn" id="viv-storage-close">Close the trunk</button>
+        </div>
+      </div>
+    </div>
 
     <footer class="site-footer">
       <p>Roselium Games • Vivarium is a work in progress. More of the city opens soon.</p>

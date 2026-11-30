@@ -13,9 +13,15 @@
 //   { s: "Name", t: "text" }       spoken by someone else
 //   { narr: "text" }               narration (no speaker)
 //   { set: "flag" }                remember something (saved to the player)
+//   { give: "itemId" }             put an item (from `items` below) in the
+//                                  backpack - or, if it's full, the trunk at home
+//   { take: "itemId" }             remove an item (backpack first, then home)
+//   { openStorage: true }          open the home trunk (backpack <-> trunk)
 //   { choice: "text", options: [{ label, then: [...steps] }] }
 //   (g) => [...steps]              decide at the moment, using g.has(flag),
-//                                  g.name (the player's name) etc.
+//                                  g.name (the player's name),
+//                                  g.carrying(item) (in the backpack),
+//                                  g.owns(item) (backpack or home) etc.
 (function () {
   // --- Map builder ---
   // legend: char -> tile name, or { tile, solid }. Anything not marked
@@ -175,6 +181,7 @@
                       label: "Buy one",
                       then: [
                         { set: "boughtPaper" },
+                        { give: "newspaper" },
                         { narr: "You hand over two cents. The headline reads: IS IT ONE OF THEM?" },
                         { narr: "Below it, a blurry photograph. A tall shape in a long coat. No ears you can see. No tail." },
                         "Spooky, huh? My granny says they used to be everywhere. Before.",
@@ -269,9 +276,10 @@
       "U..uu.hJ..",
       "..........",
       "..........",
-      "....m.....",
+      "....m....Z",
     ],
     legend: {
+      Z: { tile: "trunk", solid: true },
       w: { tile: "wall", solid: true },
       V: { tile: "wallWindow", solid: true },
       K: { tile: "wallClock", solid: true },
@@ -291,6 +299,7 @@
     // Stand on the mat and walk down to leave.
     exits: { "4,7": { dir: "down", to: { room: "street", x: 4, y: 6, dir: "down" } } },
     objects: {
+      "9,7": [{ narr: "Your old steamer trunk. Everything you own that doesn't fit in a backpack." }, { openStorage: true }],
       "0,1": [{ narr: "Your bed. Still warm. It is calling your name." }, { narr: "No. It's Monday." }],
       "0,2": [{ narr: "Your bed. Still warm. It is calling your name." }, { narr: "No. It's Monday." }],
       "4,0": [{ narr: "7:02 AM. The bus comes at 7:15." }, { narr: "Probably." }],
@@ -321,6 +330,22 @@
   });
 
   // --- Moe's Diner ---
+
+  // The stranger's coin, left on the back booth's table. Yours to take.
+  const backBooth = (g) => {
+    if (!g.has("sawStranger")) return [{ narr: "The back booth." }];
+    if (g.has("tookCoin")) return [{ narr: "The back booth. Empty. Somebody's wiped the table like nothing happened." }];
+    return [
+      { narr: "The back booth. Empty. A single coin on the table. It isn't any coin you recognize." },
+      {
+        choice: "Take it?",
+        options: [
+          { label: "Pocket it", then: [{ give: "coin" }, { set: "tookCoin" }, { narr: "Finders keepers. Moe doesn't see. Or pretends not to." }] },
+          { label: "Leave it", then: [{ narr: "Not your coin. Not your business." }] },
+        ],
+      },
+    ];
+  };
 
   rooms.diner = buildRoom({
     id: "diner",
@@ -412,9 +437,10 @@
           },
           { narr: "Something outside catches its eye. It drops a coin on the table and slips out the back." },
           { narr: "It left something behind on the seat: a small rectangle of black glass. It's warm." },
-          { narr: "You put it in your pocket. You're not sure why." },
+          { narr: "You take it. You're not sure why." },
           { set: "sawStranger" },
           { set: "hasDevice" },
+          { give: "device" },
         ],
       },
     ],
@@ -428,8 +454,8 @@
       "10,0": [{ narr: "A crack in the window has been taped over in the shape of an X." }],
       "0,5": [{ narr: "A booth. The seat squeaks when nobody is sitting in it." }],
       "0,6": [{ narr: "A booth. Someone left half a crossword. 7 down: 'Gone, but not forgotten' (6 letters)." }],
-      "10,5": (g) => (g.has("sawStranger") ? [{ narr: "The back booth. Empty. A single coin on the table. It isn't any coin you recognize." }] : [{ narr: "The back booth." }]),
-      "11,5": (g) => (g.has("sawStranger") ? [{ narr: "The back booth. Empty. A single coin on the table. It isn't any coin you recognize." }] : [{ narr: "The back booth." }]),
+      "10,5": (g) => backBooth(g),
+      "11,5": (g) => backBooth(g),
       "11,6": [{ narr: "A booth by the back door. The door is propped open. Cold air drifts in." }],
       "11,7": [{ narr: "A booth by the back door. The door is propped open. Cold air drifts in." }],
     },
@@ -494,10 +520,10 @@
       "5,0": [{ narr: "8:55 AM. Five minutes until you are officially late." }],
       "2,0": [{ narr: "From up here you can see the whole of Elm Street. Pip is still shouting about the creature." }],
       "4,3": (g) =>
-        g.has("hasDevice")
+        g.carrying("device")
           ? [
               { narr: "The phone on the desk rings once." },
-              { narr: "At the exact same moment, the black glass thing in your pocket buzzes." },
+              { narr: "At the exact same moment, the black glass thing in your backpack buzzes." },
               { narr: "Then both go quiet." },
               { set: "deviceBuzzed" },
             ]
@@ -522,6 +548,18 @@
       { narr: "Nobody remembers where the humans went. Nobody really thinks about it anymore." },
       { narr: "Until today." },
     ],
+    // Everything the player can carry. The backpack holds 4 items, the
+    // trunk at home holds 20 (limits live in vivarium-game.js).
+    items: {
+      newspaper: { name: "Daily Croak", about: "This morning's paper. IS IT ONE OF THEM? The photo is blurry enough to be anything. Or anyone." },
+      device: { name: "Black Glass", about: "A small rectangle of black glass the stranger left behind. Warm, like something alive. Your face looks back at you from it, tired." },
+      coin: { name: "Strange Coin", about: "Heavier than it looks. A face on one side - bare, no snout, no whiskers. The date has been worn smooth." },
+      umbrella: { name: "Umbrella", about: "Black, one bent spoke. It has survived three winters and one very bad date." },
+      flask: { name: "Hip Flask", about: "Dented silver, half full of something that burns. For emergencies. Mondays count." },
+      matchbook: { name: "Matchbook", about: "From the Blue Lantern Club. Six matches left. Someone wrote a phone number inside and you don't remember who." },
+    },
+    // What's already in the trunk on day one.
+    homeStart: ["umbrella", "flask", "matchbook"],
     // Who the player can be. Each is a fixed character - name, species,
     // pronouns and a signature accessory are theirs; the hat and coat are
     // still the player's pick. More characters are still to come.

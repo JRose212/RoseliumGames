@@ -447,3 +447,91 @@ body[data-page="vivarium"] [hidden] {
     border-radius: 10px 10px 24px 10px;
   }
 }
+
+/* --- Backpack + home trunk --- */
+
+.viv-count {
+  color: var(--viv-muted);
+  letter-spacing: 0.05em;
+}
+
+.viv-slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.viv-slots--home {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+
+.viv-slot {
+  min-height: 2.2rem;
+  display: flex;
+}
+
+.viv-slot--empty {
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba(212, 169, 79, 0.3);
+  color: rgba(185, 176, 143, 0.5);
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
+.viv-slot-btn {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--viv-brass-dim);
+  background: rgba(15, 26, 20, 0.6);
+  color: var(--viv-paper);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.viv-slot-btn:hover:not(:disabled),
+.viv-slot-btn:focus-visible {
+  background: rgba(212, 169, 79, 0.18);
+  border-color: var(--viv-brass);
+}
+
+.viv-slot-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.viv-storage {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(8, 14, 11, 0.78);
+}
+
+.viv-storage-panel {
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.viv-storage-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1rem;
+}
+
+@media (max-width: 560px) {
+  .viv-storage-cols {
+    grid-template-columns: 1fr;
+  }
+}
