@@ -306,9 +306,100 @@
       );
   };
 
+  // Exhibition Challenges notification - the jump-nav "Challenges" link
+  // glows (plus a badge like the trade one) while there's something new
+  // for this manager: an incoming challenge, their own challenge getting
+  // accepted, or a result posted for a game they're in. "New" means newer
+  // than teams/{uid}.challengesLastSeenAt, which the Challenges page
+  // stamps whenever it's opened - so it stays lit until they click it.
+  let unsubscribeChallengeGlow = [];
+
+  const subscribeChallengeGlow = () => {
+    unsubscribeChallengeGlow.forEach((u) => u());
+    unsubscribeChallengeGlow = [];
+    const linkEls = [...document.querySelectorAll('.jump-nav a[href="pokemon-challenges.html"]')];
+    let badgeEl = document.getElementById("challenge-notification-badge");
+    const setGlow = (count) => {
+      linkEls.forEach((el) => el.classList.toggle("challenge-nav--glow", count > 0));
+      if (badgeEl) {
+        badgeEl.hidden = count === 0;
+        badgeEl.textContent = `⚔️ ${count} challenge update${count === 1 ? "" : "s"}`;
+      }
+    };
+    if (!auth.currentUser || document.body.dataset.page === "pokemon-challenges") {
+      setGlow(0);
+      return;
+    }
+    if (!badgeEl) {
+      const anchor = document.getElementById("trade-notification-badge") || document.querySelector(".jump-nav");
+      if (anchor) {
+        badgeEl = document.createElement("a");
+        badgeEl.id = "challenge-notification-badge";
+        badgeEl.className = "trade-notification-badge";
+        badgeEl.href = "pokemon-challenges.html";
+        badgeEl.hidden = true;
+        anchor.insertAdjacentElement("afterend", badgeEl);
+      }
+    }
+
+    const uid = auth.currentUser.uid;
+    const toMs = (ts) => (ts && ts.toMillis ? ts.toMillis() : 0);
+    let lastSeenMs = 0;
+    let sent = [];
+    let received = [];
+    const recompute = () => {
+      const now = Date.now();
+      const events = [];
+      received.forEach((c) => {
+        if (c.status === "pending" && toMs(c.expiresAt) > now) events.push(toMs(c.createdAt));
+      });
+      sent.forEach((c) => {
+        if (c.status === "accepted") events.push(toMs(c.acceptedAt));
+      });
+      [...sent, ...received].forEach((c) => {
+        if (c.status === "final") events.push(toMs(c.finalizedAt));
+      });
+      setGlow(events.filter((ms) => ms > lastSeenMs).length);
+    };
+
+    unsubscribeChallengeGlow.push(
+      db
+        .collection("teams")
+        .doc(uid)
+        .onSnapshot(
+          (doc) => {
+            lastSeenMs = toMs(doc.exists && doc.data().challengesLastSeenAt);
+            recompute();
+          },
+          () => {}
+        ),
+      db
+        .collection("challenges")
+        .where("fromUid", "==", uid)
+        .onSnapshot(
+          (snapshot) => {
+            sent = snapshot.docs.map((doc) => doc.data());
+            recompute();
+          },
+          () => {}
+        ),
+      db
+        .collection("challenges")
+        .where("toUid", "==", uid)
+        .onSnapshot(
+          (snapshot) => {
+            received = snapshot.docs.map((doc) => doc.data());
+            recompute();
+          },
+          () => {}
+        )
+    );
+  };
+
   auth.onAuthStateChanged(() => {
     subscribe();
     subscribeTradeBadge();
+    subscribeChallengeGlow();
   });
 
   formEl.addEventListener("submit", async (event) => {

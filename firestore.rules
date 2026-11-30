@@ -205,6 +205,88 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // --- Exhibition Challenges (pokemon-challenges.html) ---
+    // Kept out of matchups/boxScores entirely so standings, stats and the
+    // season export never see them.
+
+    function challengePath(challengeId) {
+      return /databases/$(database)/documents/challenges/$(challengeId);
+    }
+
+    function lineupPath(challengeId, uid) {
+      return /databases/$(database)/documents/challengeLineups/$(challengeId + "_" + uid);
+    }
+
+    // Who challenged whom, status and final score - public to the league.
+    // The challenger creates it together with their own lineup (same
+    // batch); only the challenged manager can accept (with their own
+    // lineup, same batch) or decline, and only before it expires; only the
+    // challenger can cancel; only the admin posts results. Expiry is 3 days
+    // (an hour of slack for client clock drift).
+    match /challenges/{challengeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(["fromUid", "toUid", "status", "createdAt", "expiresAt"])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && exists(/databases/$(database)/documents/teams/$(request.resource.data.toUid))
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(73, "h")
+        && existsAfter(lineupPath(challengeId, request.auth.uid));
+      allow update: if isSignedIn() && (
+        isAdmin() ||
+        (resource.data.status == "pending" && resource.data.toUid == request.auth.uid
+          && request.time < resource.data.expiresAt
+          && ((request.resource.data.status == "accepted"
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "acceptedAt"])
+                && existsAfter(lineupPath(challengeId, request.auth.uid)))
+              || (request.resource.data.status == "declined"
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "respondedAt"])))) ||
+        (resource.data.status == "pending" && resource.data.fromUid == request.auth.uid
+          && request.resource.data.status == "cancelled"
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "respondedAt"]))
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Each manager's locked-in exhibition lineup, id "{challengeId}_{uid}".
+    // Readable by its owner and the admin only - never the opponent, so
+    // neither side can see what the other brought. Written once: the
+    // challenger's alongside a brand-new pending challenge, the opponent's
+    // alongside accepting it. No edits afterwards (admin aside).
+    match /challengeLineups/{lineupId} {
+      allow read: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(["challengeId", "uid", "slots", "submittedAt"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.slots is map
+        && lineupId == request.resource.data.challengeId + "_" + request.auth.uid
+        && (
+          (!exists(challengePath(request.resource.data.challengeId))
+            && getAfter(challengePath(request.resource.data.challengeId)).data.fromUid == request.auth.uid
+            && getAfter(challengePath(request.resource.data.challengeId)).data.status == "pending") ||
+          (getAfter(challengePath(request.resource.data.challengeId)).data.toUid == request.auth.uid
+            && getAfter(challengePath(request.resource.data.challengeId)).data.status == "accepted")
+        );
+      allow update, delete: if isAdmin();
+    }
+
+    // Drive summary, short summary and box score for a finished
+    // exhibition. Only the two managers in it and the admin can read it;
+    // everyone else just sees the final score on the challenge itself.
+    match /challengeResults/{challengeId} {
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        get(challengePath(challengeId)).data.fromUid == request.auth.uid ||
+        get(challengePath(challengeId)).data.toUid == request.auth.uid
+      );
+      allow create, update, delete: if isAdmin();
+    }
+
     // Broadcast episodes uploaded straight from the K&J Show page - the
     // admin's fallback for posting an episode without VS Code/git access.
     // The hand-maintained broadcasts.js file is still the primary method;

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Exhibition Challenges • Pokéball League</title>
+    <meta name="theme-color" content="#1a0f0f" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="pokemon.css" />
+    <link rel="stylesheet" href="holiday-theme.css" />
+    <script src="holiday-theme.js"></script>
+    <script src="config.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="pokemon-challenges.js" defer></script>
+    <script src="pokemon-admin-toggle.js" defer></script>
+    <script src="pokemon-chat.js" defer></script>
+    <script src="pokemon-coach-vote.js" defer></script>
+  </head>
+  <body data-page="pokemon-challenges">
+  <div class="app-shell">
+  <div class="app-content">
+    <div class="sticky-top">
+      <header class="site-header">
+      <nav class="site-nav" aria-label="Primary navigation">
+        <div class="brand-group">
+          <a class="brand" href="index.html">Roselium Games</a>
+          <a class="pokemon-nav-badge active" href="pokemon-league.html"><span class="pokemon-nav-badge-icon" aria-hidden="true"></span>Fantasy Pokéball</a>
+          <a class="vivarium-nav-badge" href="vivarium/index.html"><span class="vivarium-nav-badge-icon" aria-hidden="true"></span>Vivarium</a>
+        </div>
+        <div class="nav-links">
+          <a href="index.html">Home</a>
+          <a href="unmatched.html">Unmatched</a>
+          <a href="dice-throne.html">Dice Throne</a>
+          <a href="players.html">Leaderboards</a>
+          <a href="characters.html">Champion Records</a>
+          <a href="calendar.html">Calendar</a>
+        </div>
+      </nav>
+      </header>
+    </div>
+
+    <main class="page page-stack">
+      <section class="page-intro">
+        <h1>⚔️ Exhibition Challenges</h1>
+        <p>Challenge a team you've already played, or one you won't face this regular season. Set your lineup, send it, and they'll set theirs without seeing yours. Exhibitions don't count toward records or season stats, and training and injuries don't apply.</p>
+      </section>
+
+      <nav class="jump-nav card" aria-label="Fantasy league navigation">
+        <a href="pokemon-league.html">League Home</a>
+        <a href="pokemon-myteam.html">My Team</a>
+        <a href="pokemon-dex.html">Pokédex</a>
+        <a href="pokemon-teams.html">Rosters</a>
+        <a href="pokemon-draft.html">Draft Room</a>
+        <a href="pokemon-schedule.html">Schedule</a>
+        <a href="pokemon-stats.html">Stats</a>
+        <a href="pokemon-kj-show.html">K&amp;J Show</a>
+        <a href="pokemon-coordinator.html">Coordinator</a>
+        <a href="pokemon-challenges.html" class="active">Challenges</a>
+        <a href="pokemon-feedback.html">Feedback</a>
+        <span class="admin-mode-toggle-wrap" id="admin-mode-toggle-wrap" hidden></span>
+      </nav>
+
+      <a class="trade-notification-badge" id="trade-notification-badge" href="pokemon-myteam.html#trades" hidden>🔔 <span id="trade-notification-count"></span> pending trade</a>
+
+      <p class="status" id="challenge-status">Loading…</p>
+
+      <section class="card" id="challenge-new-card" hidden>
+        <h2>Send a Challenge</h2>
+        <p class="status" id="challenge-new-hint" hidden></p>
+        <div class="challenge-opponents" id="challenge-opponents"></div>
+      </section>
+
+      <section class="card" id="challenge-incoming-card" hidden>
+        <h2>Challenges for You</h2>
+        <div id="challenge-incoming-list"></div>
+      </section>
+
+      <section class="card" id="challenge-open-card" hidden>
+        <h2>Open Challenges</h2>
+        <div id="challenge-open-list"></div>
+      </section>
+
+      <section class="card" id="challenge-history-card" hidden>
+        <h2>Exhibition Results</h2>
+        <div id="challenge-history-list"></div>
+      </section>
+    </main>
+
+    <div class="slot-picker-modal" id="lineup-modal" hidden>
+      <div class="card slot-picker-panel challenge-lineup-panel">
+        <h2 id="lineup-modal-title"></h2>
+        <p id="lineup-modal-intro"></p>
+        <div class="challenge-lineup-grid" id="lineup-grid"></div>
+        <p class="status" id="lineup-message" hidden></p>
+        <div class="challenge-modal-actions">
+          <button type="button" class="btn" id="lineup-submit-btn"></button>
+          <button type="button" class="btn btn-secondary" id="lineup-decline-btn" hidden>Decline Challenge</button>
+          <button type="button" class="btn btn-secondary" id="lineup-cancel-btn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="slot-picker-modal" id="challenge-result-modal" hidden>
+      <div class="card slot-picker-panel" style="max-width: 640px;">
+        <h2>Exhibition result — <span id="challenge-result-title"></span></h2>
+        <form class="auth-form" id="challenge-result-form">
+          <label for="challenge-result-home" id="challenge-result-home-label">Home score</label>
+          <input type="number" id="challenge-result-home" min="0" required />
+          <label for="challenge-result-away" id="challenge-result-away-label">Away score</label>
+          <input type="number" id="challenge-result-away" min="0" required />
+          <label class="challenge-ot-label"><input type="checkbox" id="challenge-result-ot" /> Went to overtime</label>
+          <label for="challenge-result-drive">Drive summary</label>
+          <textarea id="challenge-result-drive" rows="6" class="challenge-textarea"></textarea>
+          <label for="challenge-result-short">Short summary</label>
+          <textarea id="challenge-result-short" rows="2" class="challenge-textarea"></textarea>
+          <label for="challenge-result-box">Box score JSON (same <code>{ "home": [...], "away": [...] }</code> format as regular games)</label>
+          <textarea id="challenge-result-box" rows="8" class="challenge-textarea challenge-textarea--mono"></textarea>
+        </form>
+        <p class="status" id="challenge-result-message" hidden></p>
+        <div class="challenge-modal-actions">
+          <button type="button" class="btn" id="challenge-result-save-btn">Save Result</button>
+          <button type="button" class="btn btn-secondary" id="challenge-result-cancel-btn">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>Roselium Games • community-managed records for tactical play nights</p>
+    </footer>
+  </div>
+
+  <aside class="chat-sidebar" id="chat-sidebar">
+    <div class="chat-header">
+      <h2>League Chat</h2>
+      <button type="button" class="chat-clear-system-btn" id="chat-clear-system-btn" hidden title="Clear all system messages">Clear System Msgs</button>
+      <button type="button" class="chat-close-btn" id="chat-close-btn" aria-label="Close chat">✕</button>
+    </div>
+    <div class="chat-messages" id="chat-messages">
+      <p class="status">Loading chat…</p>
+    </div>
+    <form class="chat-input-row" id="chat-form">
+      <input type="text" id="chat-input" placeholder="Sign in to chat…" maxlength="500" disabled />
+      <button type="submit" class="btn" id="chat-send-btn" disabled>Send</button>
+    </form>
+    <p class="status" id="chat-status" hidden></p>
+  </aside>
+  </div>
+  <button type="button" class="chat-toggle-btn" id="chat-toggle-btn" aria-label="Open chat">💬</button>
+  </body>
+</html>
