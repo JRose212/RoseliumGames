@@ -88,6 +88,10 @@
     penguinDk: "#34353a",
     tabby: "#a39079",
     tabbyDk: "#7b6b58",
+    cricket: "#8a8550",
+    cricketDk: "#5f5b36",
+    pangolin: "#a8916c",
+    pangolinDk: "#76644a",
   };
 
   // Used by the game for its dialogue boxes and name tags.
@@ -708,11 +712,12 @@
   ramp(["officeWall", "officeWindow", "officeClock"], ["cream", "powder", "slate", "slateDk"]);
 
   // --- Characters ---
-  // spec: { species, fur, coat, hat, pants }
+  // spec: { species, fur, coat, hat, pants, accessory }
   //   species: frog | raccoon | duck | penguin | cat | dog | rabbit | bird |
-  //            bear | mouse | owl | pig | human
+  //            bear | mouse | owl | pig | cricket | pangolin | human
   //   fur / coat / pants: palette shades (0-2)
   //   hat: none | fedora | cap | cloche | police
+  //   accessory: none | bowtie | pearls | spectacles | scarf | monocle
   // Directions: "down", "up", "left" (and "right" = mirrored left).
 
   const paintCharacter = (spec, dir, frame) => {
@@ -971,6 +976,37 @@
           p.rect(2, 5, 2, 1, "mustard");
         }
         break;
+      case "cricket":
+        // Big dark compound eyes on the sides of the head, a small mouth.
+        // (The antennae go on after the hat, so a hat can't hide them.)
+        if (dir === "down") {
+          p.rect(5, 4, 2, 2, 3);
+          p.rect(9, 4, 2, 2, 3);
+          p.px(5, 4, "ash");
+          p.px(9, 4, "ash");
+          p.hline(7, 6, 2, dark(fur));
+        } else if (side) {
+          p.rect(4, 4, 2, 2, 3);
+          p.px(4, 4, "ash");
+          p.px(4, 6, dark(fur));
+        }
+        break;
+      case "pangolin":
+        // Overlapping scales across the head, small eyes, a long snout.
+        if (dir === "down") {
+          p.speckle([[5, 3], [7, 3], [9, 3], [6, 4], [8, 4], [10, 4]], dark(fur));
+          p.px(6, 5, 3);
+          p.px(9, 5, 3);
+          p.rect(7, 6, 2, 2, dark(fur));
+        } else if (side) {
+          p.speckle([[7, 3], [9, 3], [8, 4], [10, 4], [9, 5]], dark(fur));
+          p.px(5, 5, 3);
+          p.rect(1, 5, 3, 2, fur);
+          p.px(1, 5, 3);
+        } else {
+          p.speckle([[5, 3], [7, 3], [9, 3], [6, 4], [8, 4], [10, 4], [5, 5], [7, 5], [9, 5], [6, 6], [8, 6], [10, 6]], dark(fur));
+        }
+        break;
       case "human":
         if (dir === "down") {
           p.px(6, 5, 3);
@@ -1030,6 +1066,81 @@
         p.rect(4, 0, 8, 3, hatShade);
         p.hline(4, 2, 8, 0);
       }
+    }
+
+    // Cricket antennae - drawn after the hat so they always poke out.
+    if (species === "cricket") {
+      const feelers = side
+        ? [[10, 1], [11, 0], [12, 0]]
+        : [[4, 1], [3, 0], [2, 0], [11, 1], [12, 0], [13, 0]];
+      p.speckle(feelers, dark(fur));
+    }
+
+    // Fixed accessories (each named character has their own).
+    switch (spec.accessory) {
+      case "bowtie":
+        // Swaps the necktie for a little oxblood bow tie.
+        if (dir === "down") {
+          p.rect(7, 9, 2, 2, 0);
+          p.speckle([[6, 9], [9, 9], [6, 10], [9, 10]], "oxblood");
+          p.speckle([[7, 9], [8, 9]], "oxbloodDk");
+        } else if (side) {
+          p.speckle([[5, 8], [5, 9]], "oxblood");
+        }
+        break;
+      case "pearls":
+        // A string of pearls draped over the collar, with a rose pendant.
+        if (dir === "down") {
+          p.speckle([[5, 8], [6, 9], [7, 9], [8, 9], [9, 9], [10, 8]], "cream");
+          p.px(7, 10, "rose");
+          p.px(8, 10, "rose");
+        } else if (side) {
+          p.speckle([[5, 8], [5, 9], [6, 9]], "cream");
+        } else {
+          p.hline(4, 8, 8, "cream");
+        }
+        break;
+      case "spectacles":
+        // Wire-rimmed glasses bridging those big eyes.
+        if (dir === "down") {
+          p.hline(7, 4, 2, "mustard");
+          p.speckle([[4, 4], [11, 4]], "mustard");
+          p.speckle([[5, 6], [6, 6], [9, 6], [10, 6]], "mustardDk");
+        } else if (side) {
+          p.hline(6, 4, 3, "mustardDk");
+        }
+        break;
+      case "scarf":
+        // A brick-red scarf, one end trailing behind.
+        if (side) {
+          p.hline(5, 8, 6, "brick");
+          p.rect(11, 8, 1, 3, "brick");
+          p.px(11, 10, "brickDk");
+        } else {
+          p.hline(4, 8, 8, "brick");
+          if (dir === "down") {
+            p.rect(9, 9, 1, 2, "brick");
+            p.px(9, 10, "brickDk");
+          } else {
+            p.rect(6, 9, 1, 2, "brick");
+            p.px(6, 10, "brickDk");
+          }
+        }
+        break;
+      case "monocle":
+        // A brass monocle on a chain.
+        if (dir === "down") {
+          p.hline(8, 3, 3, "mustard");
+          p.speckle([[8, 4], [10, 4], [10, 5]], "mustard");
+          p.speckle([[11, 6], [11, 7]], "mustardDk");
+        } else if (side) {
+          p.hline(4, 3, 3, "mustard");
+          p.speckle([[4, 4], [6, 4]], "mustard");
+          p.speckle([[6, 5], [7, 6]], "mustardDk");
+        }
+        break;
+      default:
+        break;
     }
 
     let out = outline(grid);

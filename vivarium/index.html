@@ -78,20 +78,10 @@
         <p>Whatever you are, you work nine to five at Brindle &amp; Sons Insurance. You take the bus. You are very, very tired.</p>
         <form class="viv-form viv-creator-form" id="viv-creator-form">
           <canvas id="viv-creator-preview" width="272" height="96" aria-label="Your character, from the front, side and back"></canvas>
-          <label>Name
-            <input type="text" id="viv-creator-name" maxlength="16" required />
+          <label>You are…
+            <select id="viv-creator-character"></select>
           </label>
-          <label>You are a…
-            <select id="viv-creator-species">
-              <option value="frog">Frog</option>
-              <option value="raccoon">Raccoon</option>
-              <option value="duck">Duck</option>
-              <option value="bear">Bear</option>
-              <option value="cat">Cat</option>
-              <option value="dog">Dog</option>
-              <option value="penguin">Penguin</option>
-            </select>
-          </label>
+          <p class="viv-creator-about" id="viv-creator-about"></p>
           <label>Hat
             <select id="viv-creator-hat">
               <option value="fedora">Fedora</option>

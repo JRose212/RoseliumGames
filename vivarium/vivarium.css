@@ -212,6 +212,12 @@ body[data-page="vivarium"] [hidden] {
   justify-self: center;
 }
 
+.viv-creator-about {
+  margin: -0.25rem 0 0;
+  color: var(--viv-muted);
+  font-size: 0.9rem;
+}
+
 /* --- The game --- */
 
 .viv-game {

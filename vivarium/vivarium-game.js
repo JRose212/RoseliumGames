@@ -99,8 +99,16 @@
     },
     // The word the story uses for you: "frog", "raccoon"...
     get species() {
-      const kind = WORLD.species[(game.lookChoice || {}).species] || WORLD.species.frog;
+      const choice = game.lookChoice || {};
+      const character = WORLD.characters[choice.character];
+      const kind = WORLD.species[character ? character.species : choice.species] || WORLD.species.frog;
       return kind.label.toLowerCase();
+    },
+    // "he/him" / "she/her" for the named characters; older saves made
+    // before them fall back to "they/them".
+    get pronouns() {
+      const character = WORLD.characters[(game.lookChoice || {}).character];
+      return character ? character.pronouns : "they/them";
     },
   };
 
@@ -1054,12 +1062,22 @@
   // --- Character creator ---
 
   const creatorPreview = $("viv-creator-preview");
-  const creatorName = $("viv-creator-name");
-  const creatorSpecies = $("viv-creator-species");
+  const creatorCharacter = $("viv-creator-character");
+  const creatorAbout = $("viv-creator-about");
   const creatorHat = $("viv-creator-hat");
   const creatorCoat = $("viv-creator-coat");
 
-  const creatorChoice = () => ({ species: creatorSpecies.value, hat: creatorHat.value, coat: creatorCoat.value });
+  creatorCharacter.innerHTML = Object.entries(WORLD.characters)
+    .map(([id, c]) => `<option value="${id}">${escapeHtml(c.name)}</option>`)
+    .join("");
+
+  const creatorChoice = () => ({ character: creatorCharacter.value, hat: creatorHat.value, coat: creatorCoat.value });
+
+  const describeCharacter = () => {
+    const c = WORLD.characters[creatorCharacter.value];
+    const species = WORLD.species[c.species].label.toLowerCase();
+    creatorAbout.textContent = `A ${species} (${c.pronouns}). Never without ${c.pronouns.startsWith("she") ? "her" : "his"} ${c.accessoryLabel}.`;
+  };
 
   const drawPreview = () => {
     const pctx = creatorPreview.getContext("2d");
@@ -1075,20 +1093,18 @@
     authCardEl.hidden = true;
     gameEl.hidden = true;
     creatorEl.hidden = false;
-    creatorName.value = (user.displayName || (user.email || "").split("@")[0] || "").slice(0, 16);
+    describeCharacter();
     drawPreview();
   };
 
-  [creatorSpecies, creatorHat, creatorCoat].forEach((el) => el.addEventListener("change", drawPreview));
+  creatorCharacter.addEventListener("change", describeCharacter);
+  [creatorCharacter, creatorHat, creatorCoat].forEach((el) => el.addEventListener("change", drawPreview));
 
   $("viv-creator-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    const name = creatorName.value.trim().slice(0, 16);
-    if (!name) {
-      creatorName.focus();
-      return;
-    }
-    startGame({ name, look: creatorChoice(), ...WORLD.start, flags: {} }, true);
+    const character = WORLD.characters[creatorCharacter.value];
+    if (!character) return;
+    startGame({ name: character.name, look: creatorChoice(), ...WORLD.start, flags: {} }, true);
   });
 
   // --- Sign in / create account ---

@@ -2,6 +2,11 @@
 // Everything a writer would want to change lives here; the engine
 // (vivarium-game.js) just runs it.
 //
+// Audience: Vivarium is written for adults. Characters talk and act like
+// grown-ups - swearing, drinking, smoking, flirting, dark humour, crime
+// and moral grey areas are all fair game in dialogue, choices and
+// actions. Write it like a 1930s noir for grown-ups, not a kids' game.
+//
 // Maps are rows of characters, one per tile, looked up in that room's
 // legend. Dialogue is a list of steps:
 //   "text"                         spoken by whoever you're talking to
@@ -517,21 +522,38 @@
       { narr: "Nobody remembers where the humans went. Nobody really thinks about it anymore." },
       { narr: "Until today." },
     ],
-    // Who the player can be: species -> the word the story uses, and the
-    // fur/feather colour. Saves from before species existed are frogs.
+    // Who the player can be. Each is a fixed character - name, species,
+    // pronouns and a signature accessory are theirs; the hat and coat are
+    // still the player's pick. More characters are still to come.
+    characters: {
+      charlie: { name: "Charlie Cokee", species: "frog", pronouns: "he/him", accessory: "bowtie", accessoryLabel: "oxblood bow tie" },
+      remmy: { name: "Remmy", species: "raccoon", pronouns: "she/her", accessory: "pearls", accessoryLabel: "string of pearls" },
+      earl: { name: "Earl Davis", species: "cricket", pronouns: "he/him", accessory: "spectacles", accessoryLabel: "wire spectacles" },
+      lucy: { name: "Lucy Lane", species: "pangolin", pronouns: "she/her", accessory: "scarf", accessoryLabel: "brick-red scarf" },
+      phineas: { name: "Phineas Mallard", species: "duck", pronouns: "he/him", accessory: "monocle", accessoryLabel: "brass monocle" },
+    },
+    // Species -> the word the story uses, and the fur/feather colour. The
+    // bear/cat/dog/penguin entries are only here so saves made before the
+    // named characters still draw the same; they can't be picked any more.
+    // Saves from before species existed are frogs.
     species: {
       frog: { label: "Frog", fur: "frog" },
       raccoon: { label: "Raccoon", fur: "raccoon" },
+      cricket: { label: "Cricket", fur: "cricket" },
+      pangolin: { label: "Pangolin", fur: "pangolin" },
       duck: { label: "Duck", fur: "duck" },
       bear: { label: "Bear", fur: "bear" },
       cat: { label: "Cat", fur: "tabby" },
       dog: { label: "Dog", fur: "dog" },
       penguin: { label: "Penguin", fur: "penguin" },
     },
-    // The player's own character - species, hat and coat are chosen when
-    // they start. (Early saves stored coat "dark" / "light"; still works.)
+    // The player's own character. New saves store { character, hat, coat };
+    // older ones { species, hat, coat } with no accessory. (Early saves
+    // stored coat "dark" / "light"; still works.)
     playerLook: (choice) => {
-      const kind = window.VivariumWorld.species[choice.species] ? choice.species : "frog";
+      const character = window.VivariumWorld.characters[choice.character];
+      const wanted = character ? character.species : choice.species;
+      const kind = window.VivariumWorld.species[wanted] ? wanted : "frog";
       const coats = {
         dark: ["navy", "charcoal"],
         navy: ["navy", "charcoal"],
@@ -543,7 +565,11 @@
       const [coat, pants] = coats[choice.coat] || coats.navy;
       const hatColours = { fedora: "walnut", cap: "ash", cloche: "oxblood" };
       const hat = choice.hat || "fedora";
-      return look(kind, window.VivariumWorld.species[kind].fur, coat, hat, { pants, hatShade: hatColours[hat] || "walnut" });
+      return look(kind, window.VivariumWorld.species[kind].fur, coat, hat, {
+        pants,
+        hatShade: hatColours[hat] || "walnut",
+        accessory: character ? character.accessory : "none",
+      });
     },
   };
 })();
