@@ -89,6 +89,14 @@
   const swapTeamsBEl = document.getElementById("swap-teams-b");
   const swapTeamsBtnEl = document.getElementById("swap-teams-btn");
   const swapTeamsMessageEl = document.getElementById("swap-teams-message");
+  const thanksgivingCardEl = document.getElementById("thanksgiving-card");
+  const thanksgivingWeekEl = document.getElementById("thanksgiving-week");
+  const thanksgivingDateEl = document.getElementById("thanksgiving-date");
+  const thanksgivingTeamEls = ["g1-home", "g1-away", "g2-home", "g2-away"].map((key) =>
+    document.getElementById(`thanksgiving-${key}`)
+  );
+  const thanksgivingBtnEl = document.getElementById("thanksgiving-btn");
+  const thanksgivingMessageEl = document.getElementById("thanksgiving-message");
   const potwModalEl = document.getElementById("potw-modal");
   const potwModalTitleEl = document.getElementById("potw-modal-title");
   const potwSearchEl = document.getElementById("potw-search");
@@ -203,7 +211,7 @@
 
   // Any already-played game locks the schedule in - regenerating would
   // wipe its recorded result. Before that point it's a safe preview.
-  const hasFinalRegularGame = () => matchups.some((m) => m.round === "regular" && m.status === "final");
+  const hasFinalRegularGame = () => matchups.some((m) => m.round === "regular" && !isExhibition(m) && m.status === "final");
 
   const updateGenerateCardVisibility = () => {
     const locked = hasFinalRegularGame();
@@ -369,6 +377,125 @@
 
   if (swapTeamsBtnEl) swapTeamsBtnEl.addEventListener("click", swapTeamsInWeek);
 
+  // --- Thanksgiving specials ---
+  // Two exhibition games in one week, on top of its Sunday games (matchup
+  // ids wNN-tg1 / wNN-tg2, round "exhibition", special: "thanksgiving").
+  // Purely for fun: they never count toward standings, Player of the Week
+  // or the playoffs, never bank or clear bonus training sessions, and
+  // aren't a cutoff for anyone's training window - training keeps
+  // counting toward the team's next real game. They just get a themed card.
+
+  const isThanksgivingSpecial = (m) => m.special === "thanksgiving";
+  const isExhibition = (m) => m.round === "exhibition" || isThanksgivingSpecial(m);
+
+  // Fourth Thursday of November, as YYYY-MM-DD.
+  const thanksgivingDateFor = (year) => {
+    const firstDay = new Date(year, 10, 1).getDay();
+    const day = 1 + ((4 - firstDay + 7) % 7) + 21;
+    return `${year}-11-${String(day).padStart(2, "0")}`;
+  };
+
+  const renderThanksgivingOptions = () => {
+    if (!thanksgivingWeekEl || thanksgivingTeamEls.some((el) => !el)) return;
+    const existing = matchups.filter(isThanksgivingSpecial).sort((a, b) => a.id.localeCompare(b.id));
+    const weeks = [...new Set(matchups.filter((m) => m.round === "regular").map((m) => m.week))].sort((a, b) => a - b);
+    const prevWeek = thanksgivingWeekEl.value ? Number(thanksgivingWeekEl.value) : existing[0]?.week ?? 2;
+    thanksgivingWeekEl.innerHTML = weeks.map((week) => `<option value="${week}">Week ${week}</option>`).join("");
+    if (weeks.includes(prevWeek)) thanksgivingWeekEl.value = prevWeek;
+
+    if (!thanksgivingDateEl.value) {
+      if (existing[0]?.date) {
+        const d = existing[0].date.toDate();
+        const pad = (n) => String(n).padStart(2, "0");
+        thanksgivingDateEl.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      } else {
+        thanksgivingDateEl.value = thanksgivingDateFor(new Date().getFullYear());
+      }
+    }
+
+    const teamOptions = [...teamsByUid.entries()]
+      .filter(([, team]) => !team.hidden)
+      .sort(([, a], [, b]) => (a.teamName || "").localeCompare(b.teamName || ""))
+      .map(([uid, team]) => `<option value="${escapeHtml(uid)}">${escapeHtml(team.teamName || "Unknown team")}</option>`)
+      .join("");
+    const savedUids = existing.flatMap((m) => [m.homeUid, m.awayUid]);
+    thanksgivingTeamEls.forEach((el, i) => {
+      const prev = el.value || savedUids[i] || "";
+      el.innerHTML = `<option value="">Pick a team</option>${teamOptions}`;
+      if (teamsByUid.has(prev)) el.value = prev;
+    });
+  };
+
+  async function saveThanksgivingSpecials() {
+    const showMessage = (text, isError) => {
+      thanksgivingMessageEl.hidden = false;
+      thanksgivingMessageEl.className = `status${isError ? " error" : ""}`;
+      thanksgivingMessageEl.textContent = text;
+    };
+
+    const week = Number(thanksgivingWeekEl.value);
+    const dateValue = thanksgivingDateEl.value;
+    const uids = thanksgivingTeamEls.map((el) => el.value);
+    if (!week || !dateValue) {
+      showMessage("Pick a week and a game day.", true);
+      return;
+    }
+    if (uids.some((uid) => !uid)) {
+      showMessage("Pick a home and away team for both games.", true);
+      return;
+    }
+    if (new Set(uids).size !== uids.length) {
+      showMessage("Each team can only appear once across the two Thanksgiving games.", true);
+      return;
+    }
+
+    const existing = matchups.filter(isThanksgivingSpecial);
+    if (existing.some((m) => m.status === "final")) {
+      showMessage("A Thanksgiving special is already final, so the specials can't be changed.", true);
+      return;
+    }
+
+    const gameDate = new Date(`${dateValue}T00:00:00`);
+    const games = [
+      [uids[0], uids[1]],
+      [uids[2], uids[3]],
+    ];
+    const summary = games.map(([home, away]) => `${teamName(home)} @ ${teamName(away)}`).join("\n");
+    if (!window.confirm(`Week ${week} Thanksgiving specials (${formatMatchupDate(firebase.firestore.Timestamp.fromDate(gameDate))}):\n\n${summary}\n\nSave?`)) {
+      return;
+    }
+
+    try {
+      const batch = db.batch();
+      const newIds = games.map((_, i) => `w${String(week).padStart(2, "0")}-tg${i + 1}`);
+      // Drop any earlier specials saved under a different week.
+      existing.filter((m) => !newIds.includes(m.id)).forEach((m) => batch.delete(db.collection("matchups").doc(m.id)));
+      games.forEach(([homeUid, awayUid], i) => {
+        batch.set(db.collection("matchups").doc(newIds[i]), {
+          week,
+          round: "exhibition",
+          day: "thanksgiving",
+          special: "thanksgiving",
+          date: firebase.firestore.Timestamp.fromDate(gameDate),
+          homeUid,
+          awayUid,
+          homeScore: null,
+          awayScore: null,
+          winnerUid: null,
+          driveSummary: "",
+          shortSummary: "",
+          status: "scheduled",
+        });
+      });
+      await batch.commit();
+      showMessage(`Saved: ${summary.replace(/\n/g, "; ")}`, false);
+    } catch (error) {
+      showMessage(error.message, true);
+    }
+  }
+
+  if (thanksgivingBtnEl) thanksgivingBtnEl.addEventListener("click", saveThanksgivingSpecials);
+
   async function generateSchedule() {
     const dateValue = startDateEl.value;
     if (!dateValue) {
@@ -452,7 +579,7 @@
         .map(([uid, team]) => [uid, { uid, teamName: team.teamName, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0 }])
     );
     matchups
-      .filter((m) => m.round === "regular" && m.status === "final")
+      .filter((m) => m.round === "regular" && !isExhibition(m) && m.status === "final")
       .forEach((m) => {
         const home = stats.get(m.homeUid);
         const away = stats.get(m.awayUid);
@@ -511,7 +638,11 @@
     return (
       matchups
         .filter(
-          (m) => (m.homeUid === uid || m.awayUid === uid) && m.date && m.date.toMillis() < currentMatchup.date.toMillis()
+          (m) =>
+            !isExhibition(m) &&
+            (m.homeUid === uid || m.awayUid === uid) &&
+            m.date &&
+            m.date.toMillis() < currentMatchup.date.toMillis()
         )
         .sort((a, b) => b.date.toMillis() - a.date.toMillis())[0] || null
     );
@@ -558,7 +689,7 @@
     <span class="matchup-team${won ? " winner" : ""}">
       ${teamAvatarHtml(teamsByUid.get(uid), "team-avatar--sm")}
       <span class="matchup-team-name">${escapeHtml(teamName(uid))}</span>
-      ${trainingSpriteRow(uid, currentMatchup)}
+      ${isExhibition(currentMatchup) ? "" : trainingSpriteRow(uid, currentMatchup)}
     </span>
   `;
 
@@ -646,7 +777,7 @@
   };
 
   const regularSeasonComplete = () => {
-    const regular = matchups.filter((m) => m.round === "regular");
+    const regular = matchups.filter((m) => m.round === "regular" && !isExhibition(m));
     return regular.length > 0 && regular.every((m) => m.status === "final");
   };
 
@@ -887,7 +1018,7 @@
   const potwCandidates = (week) => {
     const byKey = new Map();
     matchups
-      .filter((m) => m.week === week)
+      .filter((m) => m.week === week && !isExhibition(m))
       .forEach((m) => {
         ["home", "away"].forEach((side) => {
           const uid = side === "home" ? m.homeUid : m.awayUid;
@@ -1098,9 +1229,10 @@
   // The week that starts expanded: the earliest week with a game not yet
   // final, or the last week once everything's been played.
   const currentWeekForDisplay = () => {
-    const unplayed = matchups.filter((m) => m.status !== "final");
+    const real = matchups.filter((m) => !isExhibition(m));
+    const unplayed = real.filter((m) => m.status !== "final");
     if (unplayed.length) return Math.min(...unplayed.map((m) => m.week));
-    const allWeeks = matchups.map((m) => m.week);
+    const allWeeks = real.map((m) => m.week);
     return allWeeks.length ? Math.max(...allWeeks) : null;
   };
 
@@ -1119,9 +1251,12 @@
 
     weeksEl.innerHTML = weeks
       .map((week) => {
-        const weekMatchups = byWeek.get(week).slice().sort((a, b) => a.id.localeCompare(b.id));
-        const first = weekMatchups[0];
-        const heading = first.round === "regular" ? `Week ${week}` : `${playoffRoundName(first.playoffRound)} (Week ${week})`;
+        const weekMatchups = byWeek
+          .get(week)
+          .slice()
+          .sort((a, b) => (a.date && b.date ? a.date.toMillis() - b.date.toMillis() : 0) || a.id.localeCompare(b.id));
+        const firstPlayoff = weekMatchups.find((m) => m.round === "playoff");
+        const heading = firstPlayoff ? `${playoffRoundName(firstPlayoff.playoffRound)} (Week ${week})` : `Week ${week}`;
         const cards = weekMatchups
           .map((m) => {
             const scoreText = m.status === "final" ? `${m.homeScore} – ${m.awayScore}` : "";
@@ -1142,7 +1277,10 @@
                 </details>
               `
                 : "";
-            return `<div class="card matchup-card">
+            const special = isThanksgivingSpecial(m);
+            const specialBadge = special ? `<span class="matchup-special-badge">🦃 Thanksgiving Exhibition</span>` : "";
+            return `<div class="card matchup-card${special ? " matchup-card--thanksgiving" : ""}">
+                      ${specialBadge}
                       <span class="matchup-day">${formatMatchupDate(m.date)}</span>
                       <span class="matchup-teams">${matchupLabel(m)}</span>
                       <span class="matchup-score">${scoreText}</span>
@@ -1244,7 +1382,7 @@
       return;
     }
     // A playoff tie would leave the next round with no team to advance.
-    if (matchup.round !== "regular" && homeScore === awayScore) {
+    if (matchup.round === "playoff" && homeScore === awayScore) {
       showResultMessage("Playoff games can't end in a tie - enter the final score after overtime.", true);
       return;
     }
@@ -1267,7 +1405,22 @@
     // outcome is undone first - the sessions a winner lost are kept on the
     // matchup so the undo can restore them.
     const matchupFields = {};
-    if (winnerChanged) {
+    const exhibition = isExhibition(matchup);
+    if (exhibition) {
+      // Exhibitions never touch bonus sessions. A Thanksgiving special
+      // saved before they were exhibitions (round "regular") may already
+      // have banked/cleared sessions - undo that once, then mark it.
+      if (matchup.round !== "exhibition" && previousWinnerUid) {
+        const previousLoserUid = previousWinnerUid === matchup.homeUid ? matchup.awayUid : matchup.homeUid;
+        const bonusOf = (uid) => teamsByUid.get(uid)?.training?.bonusSessionsAvailable || 0;
+        mergeTeamUpdate(previousWinnerUid, {
+          "training.bonusSessionsAvailable": bonusOf(previousWinnerUid) + (matchup.bonusClearedFromWinner || 0),
+        });
+        mergeTeamUpdate(previousLoserUid, { "training.bonusSessionsAvailable": Math.max(0, bonusOf(previousLoserUid) - 1) });
+      }
+      matchupFields.round = "exhibition";
+      matchupFields.bonusClearedFromWinner = 0;
+    } else if (winnerChanged) {
       const opponentOf = (uid) => (uid === matchup.homeUid ? matchup.awayUid : matchup.homeUid);
       const bonus = new Map(
         [matchup.homeUid, matchup.awayUid].map((uid) => [uid, teamsByUid.get(uid)?.training?.bonusSessionsAvailable || 0])
@@ -1299,9 +1452,10 @@
     if (!matchup.homeLineup) matchupFields.homeLineup = (teamsByUid.get(matchup.homeUid) || {}).slots || {};
     if (!matchup.awayLineup) matchupFields.awayLineup = (teamsByUid.get(matchup.awayUid) || {}).slots || {};
 
+    const gameLabel = exhibition ? `Thanksgiving Exhibition, Week ${matchup.week}` : `Week ${matchup.week}`;
     const resultText = winnerUid
-      ? `${teamName(winnerUid)} defeated ${teamName(winnerUid === matchup.homeUid ? matchup.awayUid : matchup.homeUid)} ${Math.max(homeScore, awayScore)}-${Math.min(homeScore, awayScore)} (Week ${matchup.week})`
-      : `${teamName(matchup.homeUid)} and ${teamName(matchup.awayUid)} tied ${homeScore}-${awayScore} (Week ${matchup.week})`;
+      ? `${teamName(winnerUid)} defeated ${teamName(winnerUid === matchup.homeUid ? matchup.awayUid : matchup.homeUid)} ${Math.max(homeScore, awayScore)}-${Math.min(homeScore, awayScore)} (${gameLabel})`
+      : `${teamName(matchup.homeUid)} and ${teamName(matchup.awayUid)} tied ${homeScore}-${awayScore} (${gameLabel})`;
     // Editing only the summaries of a final game stays quiet.
     const announceText = isFirstDeclaration ? resultText : scoreChanged ? `Score updated: ${resultText}` : null;
 
@@ -1347,6 +1501,7 @@
     renderPlayoffAdmin();
     renderBracket();
     if (isAdmin()) renderSwapTeamsOptions();
+    if (isAdmin()) renderThanksgivingOptions();
   };
 
   const subscribe = () => {
@@ -1361,6 +1516,7 @@
       resetSeasonCardEl.hidden = true;
       resetTrainingCardEl.hidden = true;
       swapTeamsCardEl.hidden = true;
+      if (thanksgivingCardEl) thanksgivingCardEl.hidden = true;
       standingsCardEl.hidden = true;
       playoffAdminCardEl.hidden = true;
       bracketCardEl.hidden = true;
@@ -1371,6 +1527,7 @@
     statusEl.hidden = true;
     resetTrainingCardEl.hidden = !isAdmin();
     swapTeamsCardEl.hidden = !isAdmin();
+    if (thanksgivingCardEl) thanksgivingCardEl.hidden = !isAdmin();
     if (isAdmin() && trainingCutoffEl && !trainingCutoffEl.value) {
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");

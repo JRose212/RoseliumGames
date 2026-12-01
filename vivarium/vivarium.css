@@ -1,0 +1,537 @@
+/* Vivarium theme - 1930s art deco: bottle green, brass and old paper.
+   Loaded after ../style.css, so only the Vivarium pages change. */
+
+body[data-page="vivarium"] {
+  --viv-ink: #0f1a14;
+  --viv-green: #1d3a2a;
+  --viv-green-soft: #2b4d3a;
+  --viv-brass: #d4a94f;
+  --viv-brass-dim: #9c7a35;
+  --viv-paper: #f2e3bc;
+  --viv-sepia: #c8a26b;
+  --viv-muted: #b9b08f;
+  background:
+    repeating-linear-gradient(90deg, rgba(212, 169, 79, 0.05) 0 2px, transparent 2px 48px),
+    radial-gradient(circle at 50% 0%, #1f3a2b 0%, var(--viv-ink) 65%);
+  background-color: var(--viv-ink);
+  color: var(--viv-paper);
+}
+
+.viv-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* The page swaps between sign-in, character creator and game by toggling
+   the hidden attribute - never let a display rule below override it. */
+body[data-page="vivarium"] [hidden] {
+  display: none !important;
+}
+
+/* --- Title --- */
+
+.viv-intro {
+  text-align: center;
+  padding: 1.5rem 1rem 1rem;
+  border-top: 3px double var(--viv-brass);
+  border-bottom: 3px double var(--viv-brass);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.viv-eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--viv-brass);
+}
+
+.viv-title {
+  margin: 0;
+  font-family: "Limelight", Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(2.6rem, 8vw, 4.5rem);
+  letter-spacing: 0.12em;
+  color: var(--viv-paper);
+  text-shadow: 0 3px 0 var(--viv-brass-dim), 0 0 30px rgba(212, 169, 79, 0.25);
+}
+
+.viv-tagline {
+  margin: 0 auto;
+  max-width: 640px;
+  color: var(--viv-muted);
+  font-style: italic;
+}
+
+/* --- Section nav --- */
+
+.viv-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.viv-nav a {
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--viv-brass-dim);
+  color: var(--viv-paper);
+  text-decoration: none;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.viv-nav a.active,
+.viv-nav a:hover {
+  background: var(--viv-brass);
+  color: var(--viv-ink);
+}
+
+/* --- Cards, forms, buttons --- */
+
+.viv-card {
+  background: linear-gradient(160deg, rgba(43, 77, 58, 0.9), rgba(15, 26, 20, 0.95));
+  border: 1px solid var(--viv-brass-dim);
+  outline: 1px solid rgba(212, 169, 79, 0.25);
+  outline-offset: 3px;
+  padding: 1.5rem;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 640px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.viv-card h2 {
+  margin: 0;
+  font-family: "Limelight", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--viv-brass);
+}
+
+.viv-card p {
+  margin: 0;
+  color: var(--viv-muted);
+}
+
+.viv-card--tight {
+  padding: 1rem;
+  gap: 0.5rem;
+  max-width: none;
+}
+
+.viv-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.viv-form label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  color: var(--viv-paper);
+}
+
+.viv-form input,
+.viv-form select {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--viv-brass-dim);
+  border-radius: 0;
+  background: var(--viv-ink);
+  color: var(--viv-paper);
+  font: inherit;
+}
+
+.viv-form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.viv-btn {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--viv-brass);
+  background: var(--viv-brass);
+  color: var(--viv-ink);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.viv-btn:hover {
+  background: var(--viv-paper);
+}
+
+.viv-btn--ghost {
+  background: transparent;
+  color: var(--viv-brass);
+}
+
+.viv-btn--ghost:hover {
+  background: rgba(212, 169, 79, 0.15);
+}
+
+.viv-link-btn {
+  background: none;
+  border: none;
+  color: var(--viv-muted);
+  text-decoration: underline;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.viv-status {
+  margin: 0 auto;
+  max-width: 640px;
+  text-align: center;
+  color: var(--viv-muted);
+}
+
+.viv-status[hidden] {
+  display: none;
+}
+
+.viv-status--error {
+  color: #f0a08a;
+}
+
+.viv-creator-form canvas {
+  width: 272px;
+  max-width: 100%;
+  image-rendering: pixelated;
+  border: 2px solid var(--viv-brass-dim);
+  justify-self: center;
+}
+
+.viv-creator-about {
+  margin: -0.25rem 0 0;
+  color: var(--viv-muted);
+  font-size: 0.9rem;
+}
+
+/* --- The game --- */
+
+.viv-game {
+  display: grid;
+  grid-template-columns: minmax(0, 640px) minmax(220px, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  justify-content: center;
+}
+
+.viv-game[hidden] {
+  display: none;
+}
+
+/* min-width 0 + a 0-minimum column stop the 640px canvas from forcing the
+   page wider than a phone screen; it scales down to fit instead. */
+.viv-screen-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+}
+
+.viv-bezel {
+  min-width: 0;
+}
+
+/* A brass-and-bakelite radio cabinet around the screen. */
+.viv-bezel {
+  padding: 14px;
+  background: linear-gradient(160deg, #3a2a18, #1c140b);
+  border: 3px solid var(--viv-brass-dim);
+  border-radius: 14px 14px 40px 14px;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.5), 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+#viv-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 10 / 9;
+  image-rendering: pixelated;
+  border: 3px solid #120c06;
+  background: #2a1b10;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#viv-screen:focus {
+  outline: 2px solid var(--viv-brass);
+  outline-offset: 2px;
+}
+
+/* On-screen controls: shown on touch devices and narrow screens. */
+.viv-pad {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 0.5rem;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (pointer: coarse), (max-width: 760px) {
+  .viv-pad {
+    display: flex;
+  }
+}
+
+.viv-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 48px);
+}
+
+.viv-dpad-btn,
+.viv-round-btn {
+  border: 2px solid var(--viv-brass-dim);
+  background: #22170c;
+  color: var(--viv-paper);
+  font-size: 1rem;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.viv-dpad-btn:active,
+.viv-round-btn:active {
+  background: var(--viv-brass);
+  color: var(--viv-ink);
+}
+
+.viv-dpad-up { grid-column: 2; grid-row: 1; }
+.viv-dpad-left { grid-column: 1; grid-row: 2; }
+.viv-dpad-right { grid-column: 3; grid-row: 2; }
+.viv-dpad-down { grid-column: 2; grid-row: 3; }
+
+.viv-ab {
+  display: flex;
+  gap: 1rem;
+  transform: rotate(-20deg);
+}
+
+.viv-round-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.8rem;
+}
+
+/* --- Chat --- */
+
+.viv-chat {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.viv-chat input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--viv-brass-dim);
+  border-radius: 0;
+  background: var(--viv-ink);
+  color: var(--viv-paper);
+  font: inherit;
+}
+
+.viv-chat input:focus {
+  outline: 2px solid var(--viv-brass);
+  outline-offset: 1px;
+}
+
+.viv-chat-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.3rem;
+  max-height: 11rem;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  color: var(--viv-muted);
+  overflow-wrap: anywhere;
+}
+
+.viv-chat-log:empty::before {
+  content: "Nobody's said anything yet.";
+  font-style: italic;
+}
+
+.viv-chat-log strong {
+  color: var(--viv-paper);
+}
+
+.viv-chat-hint {
+  font-size: 0.75rem;
+}
+
+.viv-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.viv-side {
+  display: grid;
+  gap: 1rem;
+}
+
+.viv-side-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--viv-brass) !important;
+}
+
+.viv-who {
+  font-family: "Limelight", Georgia, serif;
+  font-size: 1.4rem;
+  color: var(--viv-paper) !important;
+}
+
+.viv-save-status {
+  font-size: 0.8rem;
+}
+
+.viv-online,
+.viv-controls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--viv-muted);
+}
+
+.viv-online span {
+  color: var(--viv-sepia);
+  font-size: 0.75rem;
+  margin-left: 0.25rem;
+}
+
+.viv-online strong {
+  color: var(--viv-paper);
+}
+
+.viv-controls kbd {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.55rem;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--viv-brass-dim);
+  color: var(--viv-paper);
+}
+
+@media (max-width: 760px) {
+  .viv-game {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .viv-bezel {
+    padding: 8px;
+    border-radius: 10px 10px 24px 10px;
+  }
+}
+
+/* --- Backpack + home trunk --- */
+
+.viv-count {
+  color: var(--viv-muted);
+  letter-spacing: 0.05em;
+}
+
+.viv-slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.viv-slots--home {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+
+.viv-slot {
+  min-height: 2.2rem;
+  display: flex;
+}
+
+.viv-slot--empty {
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba(212, 169, 79, 0.3);
+  color: rgba(185, 176, 143, 0.5);
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
+.viv-slot-btn {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--viv-brass-dim);
+  background: rgba(15, 26, 20, 0.6);
+  color: var(--viv-paper);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.viv-slot-btn:hover:not(:disabled),
+.viv-slot-btn:focus-visible {
+  background: rgba(212, 169, 79, 0.18);
+  border-color: var(--viv-brass);
+}
+
+.viv-slot-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.viv-storage {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(8, 14, 11, 0.78);
+}
+
+.viv-storage-panel {
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.viv-storage-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1rem;
+}
+
+@media (max-width: 560px) {
+  .viv-storage-cols {
+    grid-template-columns: 1fr;
+  }
+}

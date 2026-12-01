@@ -1,0 +1,22 @@
+{
+  "rules": {
+    "vivarium": {
+      "presence": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['name', 'room', 'x', 'y']) && newData.child('name').isString() && newData.child('name').val().length <= 16 && newData.child('x').isNumber() && newData.child('y').isNumber()",
+          "say": {
+            ".validate": "newData.hasChildren(['text', 'id']) && newData.child('text').isString() && newData.child('text').val().length <= 80"
+          }
+        }
+      },
+      "saves": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    }
+  }
+}

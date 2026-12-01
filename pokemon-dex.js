@@ -154,8 +154,8 @@
     return new Set(ids);
   };
 
-  // Base stat totals for every Pokemon, keyed by id - used only to sort
-  // the grid (admin-only, never displayed). PokeAPI has no bulk stats
+  // Base stat totals and weights for every Pokemon, keyed by id - used only
+  // to sort the grid (admin-only, never displayed). PokeAPI has no bulk stats
   // endpoint, so the first load fetches each Pokemon (a few at a time) and
   // caches the whole map; after that it's instant until the cache expires.
   let bstById = null;
@@ -165,9 +165,10 @@
     if (bstById) return Promise.resolve(bstById);
     if (bstLoading) return bstLoading;
     bstLoading = (async () => {
-      const cacheKey = "pokedex:bst:v1";
+      // v2: values are { bst, weightKg } instead of a bare BST number.
+      const cacheKey = "pokedex:bst:v2";
       const cached = readCache(cacheKey, detailTtl) || {};
-      const map = new Map(Object.entries(cached).map(([id, bst]) => [Number(id), bst]));
+      const map = new Map(Object.entries(cached).map(([id, stats]) => [Number(id), stats]));
       const missing = ids.filter((id) => !map.has(id));
       let done = 0;
       let next = 0;
@@ -178,10 +179,13 @@
             const response = await fetch(`${apiBase}/pokemon/${id}`);
             if (response.ok) {
               const payload = await response.json();
-              map.set(id, (payload.stats || []).reduce((total, s) => total + (s.base_stat || 0), 0));
+              map.set(id, {
+                bst: (payload.stats || []).reduce((total, s) => total + (s.base_stat || 0), 0),
+                weightKg: payload.weight / 10,
+              });
             }
           } catch (error) {
-            // Skip it - an unknown BST just sorts to the end.
+            // Skip it - unknown stats just sort to the end.
           }
           done += 1;
           if (onProgress) onProgress(done, missing.length);
@@ -603,10 +607,12 @@
     }
     const sort = isAdminView() ? sortEl.value : "";
     if (sort && bstById) {
-      const direction = sort === "bst-asc" ? 1 : -1;
+      const [field, order] = sort.split("-");
+      const key = field === "weight" ? "weightKg" : "bst";
+      const direction = order === "asc" ? 1 : -1;
       filtered = [...filtered].sort((a, b) => {
-        const left = bstById.get(a.id);
-        const right = bstById.get(b.id);
+        const left = bstById.get(a.id)?.[key];
+        const right = bstById.get(b.id)?.[key];
         if (left === undefined && right === undefined) return a.id - b.id;
         if (left === undefined) return 1;
         if (right === undefined) return -1;
@@ -652,10 +658,10 @@
         sortEl.disabled = true;
         statusEl.hidden = false;
         statusEl.className = "status";
-        statusEl.textContent = "Loading base stats…";
+        statusEl.textContent = "Loading stats…";
         await fetchAllBst(
           fullList.map((entry) => entry.id),
-          (done, total) => (statusEl.textContent = `Loading base stats… ${done} of ${total}`)
+          (done, total) => (statusEl.textContent = `Loading stats… ${done} of ${total}`)
         );
         sortEl.disabled = false;
       }

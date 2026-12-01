@@ -306,9 +306,160 @@
       );
   };
 
-  auth.onAuthStateChanged(() => {
+  // Exhibition Challenges notification - the jump-nav "Challenges" link
+  // glows (plus a badge like the trade one) while there's something new
+  // for this manager: an incoming challenge, their own challenge getting
+  // accepted, or a result posted for a game they're in. "New" means newer
+  // than teams/{uid}.challengesLastSeenAt, which the Challenges page
+  // stamps whenever it's opened - so it stays lit until they click it.
+  let unsubscribeChallengeGlow = [];
+
+  const subscribeChallengeGlow = () => {
+    unsubscribeChallengeGlow.forEach((u) => u());
+    unsubscribeChallengeGlow = [];
+    const linkEls = [...document.querySelectorAll('.jump-nav a[href="pokemon-challenges.html"]')];
+    let badgeEl = document.getElementById("challenge-notification-badge");
+    const setGlow = (count) => {
+      linkEls.forEach((el) => el.classList.toggle("challenge-nav--glow", count > 0));
+      if (badgeEl) {
+        badgeEl.hidden = count === 0;
+        badgeEl.textContent = `⚔️ ${count} challenge update${count === 1 ? "" : "s"}`;
+      }
+    };
+    if (!auth.currentUser || document.body.dataset.page === "pokemon-challenges") {
+      setGlow(0);
+      return;
+    }
+    if (!badgeEl) {
+      const anchor = document.getElementById("trade-notification-badge") || document.querySelector(".jump-nav");
+      if (anchor) {
+        badgeEl = document.createElement("a");
+        badgeEl.id = "challenge-notification-badge";
+        badgeEl.className = "trade-notification-badge";
+        badgeEl.href = "pokemon-challenges.html";
+        badgeEl.hidden = true;
+        anchor.insertAdjacentElement("afterend", badgeEl);
+      }
+    }
+
+    const uid = auth.currentUser.uid;
+    const toMs = (ts) => (ts && ts.toMillis ? ts.toMillis() : 0);
+    let lastSeenMs = 0;
+    let sent = [];
+    let received = [];
+    const recompute = () => {
+      const now = Date.now();
+      const events = [];
+      received.forEach((c) => {
+        if (c.status === "pending" && toMs(c.expiresAt) > now) events.push(toMs(c.createdAt));
+      });
+      sent.forEach((c) => {
+        if (c.status === "accepted") events.push(toMs(c.acceptedAt));
+      });
+      [...sent, ...received].forEach((c) => {
+        if (c.status === "final") events.push(toMs(c.finalizedAt));
+      });
+      setGlow(events.filter((ms) => ms > lastSeenMs).length);
+    };
+
+    unsubscribeChallengeGlow.push(
+      db
+        .collection("teams")
+        .doc(uid)
+        .onSnapshot(
+          (doc) => {
+            lastSeenMs = toMs(doc.exists && doc.data().challengesLastSeenAt);
+            recompute();
+          },
+          () => {}
+        ),
+      db
+        .collection("challenges")
+        .where("fromUid", "==", uid)
+        .onSnapshot(
+          (snapshot) => {
+            sent = snapshot.docs.map((doc) => doc.data());
+            recompute();
+          },
+          () => {}
+        ),
+      db
+        .collection("challenges")
+        .where("toUid", "==", uid)
+        .onSnapshot(
+          (snapshot) => {
+            received = snapshot.docs.map((doc) => doc.data());
+            recompute();
+          },
+          () => {}
+        )
+    );
+  };
+
+  // One-time "what's new" announcement, shown the first time a manager
+  // opens any Pokéball page while signed in. Seen-state lives on their own
+  // users/{uid} doc (seenAnnouncements.{id}), so it's once per manager
+  // across every device, not once per browser. It's marked seen as soon as
+  // it's shown, so it never comes back. For a future announcement, change
+  // the id and the text.
+  const ANNOUNCEMENT_ID = "exhibitionChallenges";
+  let announcementCheckedFor = null;
+
+  const showAnnouncement = (uid) => {
+    if (announcementCheckedFor === uid) return;
+    announcementCheckedFor = uid;
+    const userRef = db.collection("users").doc(uid);
+    Promise.all([userRef.get(), db.collection("teams").doc(uid).get()])
+      .then(([userDoc, teamDoc]) => {
+        if (!teamDoc.exists) return; // managers only
+        const seen = (userDoc.exists && userDoc.data().seenAnnouncements) || {};
+        if (seen[ANNOUNCEMENT_ID]) return;
+        userRef
+          .set({ seenAnnouncements: { [ANNOUNCEMENT_ID]: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true })
+          .catch(() => {});
+        if (document.body.dataset.page === "pokemon-challenges") return; // already here
+
+        const modal = document.createElement("div");
+        modal.className = "slot-picker-modal";
+        modal.innerHTML = `
+          <div class="card slot-picker-panel announcement-panel" role="dialog" aria-modal="true" aria-labelledby="announcement-title">
+            <button type="button" class="poke-detail-close-btn" data-close aria-label="Close">✕</button>
+            <p class="announcement-kicker">New in Fantasy Pokéball</p>
+            <h2 id="announcement-title">⚔️ Exhibition Challenges</h2>
+            <p>There's a new <strong>Challenges</strong> tab, right next to Coordinator. Challenge any team you've already played, or one you won't face this regular season, to a one-off exhibition game.</p>
+            <ul class="announcement-list">
+              <li>Pick an opponent and set your lineup from your current roster. Any Pokémon can play any slot, bench included.</li>
+              <li>They set their lineup blind and accept, or decline. Neither of you sees the other's lineup.</li>
+              <li>Challenges expire after 3 days, and you can have one out at a time.</li>
+              <li>No ties, no injuries, no training bonuses, and nothing counts toward your record or season stats. The league sees the final score; only the two of you see the box score and drive summary.</li>
+            </ul>
+            <p>Got a rematch you've been itching for? Go throw down the gauntlet.</p>
+            <div class="challenge-modal-actions">
+              <a class="btn" href="pokemon-challenges.html">Try It Out</a>
+              <button type="button" class="btn btn-secondary" data-close>Maybe Later</button>
+            </div>
+          </div>`;
+        const close = () => modal.remove();
+        modal.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", close));
+        modal.addEventListener("click", (event) => {
+          if (event.target === modal) close();
+        });
+        document.addEventListener("keydown", function onKey(event) {
+          if (event.key !== "Escape") return;
+          close();
+          document.removeEventListener("keydown", onKey);
+        });
+        document.body.appendChild(modal);
+      })
+      .catch(() => {});
+  };
+
+  auth.onAuthStateChanged((user) => {
     subscribe();
     subscribeTradeBadge();
+    subscribeChallengeGlow();
+    if (user) showAnnouncement(user.uid);
+    else announcementCheckedFor = null;
   });
 
   formEl.addEventListener("submit", async (event) => {

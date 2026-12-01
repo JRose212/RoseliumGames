@@ -2545,80 +2545,6 @@ body[data-page^="pokemon-"] .app-content {
   cursor: pointer;
 }
 
-/* Gamecast (pokemon-gamecast.html/.js) */
-
-.gamecast-scorebug {
-  position: sticky;
-  top: 0;
-  background: var(--bg);
-  padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--accent-strong);
-  margin-bottom: 1rem;
-  z-index: 1;
-}
-
-.gamecast-score-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  font-weight: 700;
-  font-size: 1rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.gamecast-score-value {
-  font-size: 1.4rem;
-  color: var(--accent-strong);
-  white-space: nowrap;
-}
-
-.gamecast-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.gamecast-play {
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: rgba(199, 211, 222, 0.04);
-}
-
-.gamecast-play--highlight {
-  border-color: var(--accent-strong);
-  background: rgba(255, 203, 5, 0.08);
-}
-
-.gamecast-play--latest {
-  box-shadow: 0 0 0 2px var(--accent-strong);
-}
-
-.gamecast-play-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  font-size: 0.72rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.gamecast-play-result {
-  margin: 0.35rem 0 0;
-  font-weight: 700;
-  color: var(--accent-strong);
-  font-size: 0.8rem;
-  letter-spacing: 0.03em;
-}
-
-.gamecast-play-desc {
-  margin: 0.3rem 0 0;
-  font-size: 0.9rem;
-}
-
 /* Legendary Coach Voting - see pokemon-coach-vote.js */
 
 .coach-vote-btn {
@@ -2976,4 +2902,220 @@ body[data-page^="pokemon-"] .app-content {
   .coach-vote-btn {
     margin-left: 0;
   }
+}
+
+/* Mobile layout guard for every league page (Pokeball, Big Woof,
+   Powderpuff). .page-stack is a grid whose single column otherwise grows
+   to its widest child's min-content (a standings table, the playoff
+   bracket, a long team name), pushing the page wider than the phone so it
+   scrolls sideways and the full-width header no longer lines up with the
+   content. Pin the column to the screen width and let wide pieces scroll
+   inside their own cards instead. */
+body[data-page^="pokemon-"] .page-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body[data-page^="pokemon-"] .page-stack > * {
+  min-width: 0;
+}
+
+/* Backstop: anything that still overflows is clipped rather than making
+   the whole page scroll sideways. clip (not hidden) keeps the sticky
+   header working. */
+body[data-page^="pokemon-"] .app-content {
+  overflow-x: clip;
+}
+
+body[data-page^="pokemon-"] .matchup-team-name {
+  overflow-wrap: anywhere;
+}
+
+/* Phones: the site-wide links (Home, Unmatched, ...) sit in an even grid
+   spanning the same width as the league content below, instead of
+   wrapping into ragged rows. */
+@media (max-width: 640px) {
+  body[data-page^="pokemon-"] .site-nav {
+    padding: 0.75rem 1rem;
+  }
+
+  body[data-page^="pokemon-"] .page {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  body[data-page^="pokemon-"] .nav-links {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem 0.5rem;
+  }
+
+  body[data-page^="pokemon-"] .nav-links a {
+    text-align: center;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    padding: 0.25rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Exhibition Challenges (pokemon-challenges.html) */
+
+body[data-page^="pokemon-"] .jump-nav a.challenge-nav--glow {
+  color: #fff;
+  background: rgba(255, 203, 5, 0.22);
+  outline: 2px solid var(--accent-strong);
+  animation: challenge-nav-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes challenge-nav-pulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(255, 203, 5, 0.5); }
+  50% { box-shadow: 0 0 14px rgba(255, 203, 5, 0.95); }
+}
+
+.challenge-opponents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.6rem;
+}
+
+.challenge-opponent {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-strong);
+}
+
+.challenge-opponent-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.challenge-at {
+  align-self: center;
+  color: var(--muted);
+}
+
+.challenge-chip {
+  display: inline-block;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.challenge-chip--accepted {
+  color: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.challenge-mylineup {
+  flex-basis: 100%;
+}
+
+.challenge-lineup-panel {
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.challenge-lineup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.challenge-lineup-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.challenge-lineup-pos {
+  width: 4.2rem;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: var(--accent-strong);
+}
+
+.challenge-lineup-row select {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.4rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.challenge-lineup-row select.challenge-lineup-dup {
+  border-color: #ff5a5a;
+  box-shadow: 0 0 0 1px #ff5a5a;
+}
+
+.challenge-modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.challenge-textarea {
+  padding: 0.6rem 0.8rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--text);
+  font: inherit;
+}
+
+.challenge-textarea--mono {
+  font-family: monospace;
+  font-size: 0.8rem;
+}
+
+.challenge-ot-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* One-time announcement popup (pokemon-chat.js) */
+
+.announcement-panel {
+  position: relative;
+  max-width: 560px;
+}
+
+.announcement-kicker {
+  margin: 0 0 0.35rem;
+  color: var(--accent-strong);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.announcement-panel h2 {
+  margin-top: 0;
+  padding-right: 2rem;
+}
+
+.announcement-list {
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
 }

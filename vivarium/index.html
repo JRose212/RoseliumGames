@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vivarium • Roselium Games</title>
+    <meta name="theme-color" content="#0f1a14" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Limelight&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="vivarium.css" />
+    <script src="../config.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="vivarium-art.js" defer></script>
+    <script src="vivarium-world.js" defer></script>
+    <script src="vivarium-game.js" defer></script>
+  </head>
+  <body data-page="vivarium">
+    <div class="sticky-top">
+      <header class="site-header">
+      <nav class="site-nav" aria-label="Primary navigation">
+        <div class="brand-group">
+          <a class="brand" href="../index.html">Roselium Games</a>
+          <a class="pokemon-nav-badge" href="../pokemon-league.html"><span class="pokemon-nav-badge-icon" aria-hidden="true"></span>Fantasy Pokéball</a>
+          <a class="vivarium-nav-badge active" href="index.html"><span class="vivarium-nav-badge-icon" aria-hidden="true"></span>Vivarium</a>
+        </div>
+        <div class="nav-links">
+          <a href="../index.html">Home</a>
+          <a href="../unmatched.html">Unmatched</a>
+          <a href="../dice-throne.html">Dice Throne</a>
+          <a href="../players.html">Leaderboards</a>
+          <a href="../characters.html">Champion Records</a>
+          <a href="../calendar.html">Calendar</a>
+        </div>
+      </nav>
+      </header>
+    </div>
+
+    <main class="page viv-page">
+      <section class="viv-intro">
+        <p class="viv-eyebrow">Roselium Games presents</p>
+        <h1 class="viv-title">Vivarium</h1>
+        <p class="viv-tagline">The city runs on paws, claws and coffee. Nobody remembers where the humans went. Until one walks into Moe's Diner on a Monday morning.</p>
+      </section>
+
+      <nav class="viv-nav" aria-label="Vivarium navigation">
+        <a href="index.html" class="active">Elm Street</a>
+      </nav>
+
+      <p class="viv-status" id="viv-status" hidden></p>
+
+      <!-- Signed out -->
+      <section class="viv-card" id="viv-auth" hidden>
+        <h2>Clock in</h2>
+        <p>Vivarium uses the same login as Fantasy Pokéball. New here? Type an email and password and click <strong>Create Account</strong>. That only makes a Vivarium player, not a league team.</p>
+        <form class="viv-form" id="viv-auth-form">
+          <label>Email
+            <input type="email" id="viv-auth-email" autocomplete="email" required />
+          </label>
+          <label>Password
+            <input type="password" id="viv-auth-password" autocomplete="current-password" required minlength="6" />
+          </label>
+          <div class="viv-form-buttons">
+            <button type="submit" class="viv-btn">Sign In</button>
+            <button type="button" class="viv-btn viv-btn--ghost" id="viv-auth-create">Create Account</button>
+            <button type="button" class="viv-link-btn" id="viv-auth-reset">Forgot password?</button>
+          </div>
+        </form>
+        <p class="viv-status" id="viv-auth-message" hidden></p>
+      </section>
+
+      <!-- First time: make your character -->
+      <section class="viv-card" id="viv-creator" hidden>
+        <h2>Who are you?</h2>
+        <p>Whatever you are, you work nine to five at Brindle &amp; Sons Insurance. You take the bus. You are very, very tired.</p>
+        <form class="viv-form viv-creator-form" id="viv-creator-form">
+          <canvas id="viv-creator-preview" width="272" height="96" aria-label="Your character, from the front, side and back"></canvas>
+          <label>You are…
+            <select id="viv-creator-character"></select>
+          </label>
+          <p class="viv-creator-about" id="viv-creator-about"></p>
+          <label>Hat
+            <select id="viv-creator-hat">
+              <option value="fedora">Fedora</option>
+              <option value="cap">Newsboy cap</option>
+              <option value="cloche">Cloche</option>
+              <option value="none">No hat</option>
+            </select>
+          </label>
+          <label>Coat
+            <select id="viv-creator-coat">
+              <option value="navy">Navy wool</option>
+              <option value="tweed">Brown tweed</option>
+              <option value="gray">Gray flannel</option>
+              <option value="olive">Olive gabardine</option>
+              <option value="light">Light linen</option>
+            </select>
+          </label>
+          <div class="viv-form-buttons">
+            <button type="submit" class="viv-btn">Start Monday</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Playing -->
+      <section class="viv-game" id="viv-game" hidden>
+        <div class="viv-screen-wrap">
+          <div class="viv-bezel">
+            <canvas id="viv-screen" width="640" height="576" tabindex="0" aria-label="Vivarium game screen"></canvas>
+          </div>
+          <form class="viv-chat" id="viv-chat-form" autocomplete="off">
+            <label class="viv-sr-only" for="viv-chat-input">Say something to players nearby</label>
+            <input type="text" id="viv-chat-input" maxlength="80" placeholder="Say something… (press T)" enterkeyhint="send" />
+            <button type="submit" class="viv-btn">Say</button>
+          </form>
+          <div class="viv-pad" aria-label="On-screen controls">
+            <div class="viv-dpad">
+              <button type="button" class="viv-dpad-btn viv-dpad-up" data-viv-dir="up" aria-label="Up">▲</button>
+              <button type="button" class="viv-dpad-btn viv-dpad-left" data-viv-dir="left" aria-label="Left">◀</button>
+              <button type="button" class="viv-dpad-btn viv-dpad-right" data-viv-dir="right" aria-label="Right">▶</button>
+              <button type="button" class="viv-dpad-btn viv-dpad-down" data-viv-dir="down" aria-label="Down">▼</button>
+            </div>
+            <div class="viv-ab">
+              <button type="button" class="viv-round-btn" id="viv-btn-b" aria-label="B: back">B</button>
+              <button type="button" class="viv-round-btn" id="viv-btn-a" aria-label="A: talk or examine">A</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="viv-side">
+          <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">Playing as</p>
+            <p class="viv-who" id="viv-who"></p>
+            <p class="viv-save-status" id="viv-save-status">Progress saves automatically.</p>
+            <div class="viv-form-buttons">
+              <button type="button" class="viv-btn viv-btn--ghost" id="viv-signout">Sign Out</button>
+              <button type="button" class="viv-link-btn" id="viv-restart">Restart story</button>
+            </div>
+          </div>
+          <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">Backpack <span class="viv-count" id="viv-bag-count"></span></p>
+            <ul class="viv-slots" id="viv-bag"></ul>
+            <p class="viv-chat-hint">Click an item to look at it. Spare room is in the trunk at home.</p>
+          </div>
+          <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">On Elm Street now</p>
+            <ul class="viv-online" id="viv-online"></ul>
+          </div>
+          <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">Chat nearby</p>
+            <ul class="viv-chat-log" id="viv-chat-log"></ul>
+            <p class="viv-chat-hint">Only players in the same place as you can hear you.</p>
+          </div>
+          <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">Controls</p>
+            <ul class="viv-controls">
+              <li><kbd>Arrows</kbd> / <kbd>WASD</kbd> walk</li>
+              <li><kbd>Z</kbd> / <kbd>Enter</kbd> talk, examine, next</li>
+              <li><kbd>X</kbd> back</li>
+              <li><kbd>T</kbd> chat, <kbd>Esc</kbd> stop typing</li>
+              <li>Or click anything on screen to walk to it and interact.</li>
+            </ul>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <!-- Home trunk: move items between the backpack and home storage -->
+    <div class="viv-storage" id="viv-storage" hidden>
+      <div class="viv-card viv-storage-panel" role="dialog" aria-modal="true" aria-labelledby="viv-storage-title">
+        <h2 id="viv-storage-title">The Trunk</h2>
+        <p>Click an item to move it across.</p>
+        <div class="viv-storage-cols">
+          <div>
+            <p class="viv-side-label">Backpack <span class="viv-count" id="viv-storage-bag-count"></span></p>
+            <ul class="viv-slots" id="viv-storage-bag"></ul>
+          </div>
+          <div>
+            <p class="viv-side-label">Trunk at home <span class="viv-count" id="viv-storage-home-count"></span></p>
+            <ul class="viv-slots viv-slots--home" id="viv-storage-home"></ul>
+          </div>
+        </div>
+        <div class="viv-form-buttons">
+          <button type="button" class="viv-btn" id="viv-storage-close">Close the trunk</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>Roselium Games • Vivarium is a work in progress. More of the city opens soon.</p>
+    </footer>
+  </body>
+</html>
