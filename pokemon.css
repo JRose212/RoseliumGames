@@ -925,6 +925,14 @@ details[open].week-collapse > .roster-set-title .potw-collapsed {
   font-size: 0.85rem;
 }
 
+.matchup-snapshot-row {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .matchup-snapshot-badge {
   font-size: 0.7rem;
   color: var(--muted);

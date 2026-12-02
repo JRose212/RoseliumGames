@@ -1466,6 +1466,11 @@
                    <button type="button" class="btn btn-secondary snapshot-download-btn" data-id="${m.id}">Download snapshot</button>`
                 : `<button type="button" class="btn btn-secondary snapshot-now-btn" data-id="${m.id}">Snapshot now</button>`
               : "";
+            // Grouped onto their own full-width row (like matchup-summary
+            // below) instead of sitting as loose items in the card's own
+            // space-between row, which spaced them unevenly against the
+            // day/teams/score/declare/export items.
+            const snapshotRow = isAdmin() ? `<div class="matchup-snapshot-row">${snapshotBadge}${snapshotBtns}</div>` : "";
             const summaryLine = m.status === "final" && m.shortSummary
               ? `<p class="matchup-summary">${escapeHtml(m.shortSummary)}</p>`
               : "";
@@ -1497,8 +1502,7 @@
                       <span class="matchup-score">${scoreText}</span>
                       ${declareBtn}
                       ${exportBtn}
-                      ${snapshotBadge}
-                      ${snapshotBtns}
+                      ${snapshotRow}
                       ${summaryLine}
                       ${driveSummaryHtml}
                       ${boxScoreHtml}
