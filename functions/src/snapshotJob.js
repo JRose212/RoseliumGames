@@ -1,5 +1,5 @@
 const admin = require("firebase-admin");
-const { generateSnapshotForMatchup } = require("./snapshotService");
+const { generateSnapshotForMatchup, saveSnapshot } = require("./snapshotService");
 
 const db = () => admin.firestore();
 
@@ -27,29 +27,8 @@ const findDueMatchups = async (nowMs) => {
 // writer of matchupSnapshots, and it's additive (appends a new version).
 const snapshotMatchup = async (matchup, nowMs) => {
   const { snapshotText } = await generateSnapshotForMatchup(matchup.id);
-  const snapshotAt = admin.firestore.Timestamp.fromMillis(nowMs);
   const snapshotLate = nowMs - matchup.date.toMillis() > LATE_THRESHOLD_MS;
-  const snapshotFields = { snapshotText, snapshotAt, snapshotSource: "auto", snapshotLate };
-
-  const batch = db().batch();
-  batch.set(db().collection("matchupSnapshots").doc(matchup.id), {
-    matchupId: matchup.id,
-    week: matchup.week,
-    homeUid: matchup.homeUid,
-    awayUid: matchup.awayUid,
-    ...snapshotFields,
-  });
-  batch.set(db().collection("matchupSnapshots").doc(matchup.id).collection("versions").doc(), {
-    ...snapshotFields,
-    createdBy: "system",
-  });
-  batch.update(db().collection("matchups").doc(matchup.id), {
-    hasSnapshot: true,
-    snapshotAt,
-    snapshotSource: "auto",
-    snapshotLate,
-  });
-  await batch.commit();
+  await saveSnapshot(matchup, { snapshotText, snapshotSource: "auto", createdBy: "system", snapshotLate });
 };
 
 // Called by the every-1-minute scheduled function, and reusable from a

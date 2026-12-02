@@ -925,6 +925,24 @@ details[open].week-collapse > .roster-set-title .potw-collapsed {
   font-size: 0.85rem;
 }
 
+.matchup-snapshot-badge {
+  font-size: 0.7rem;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 0.15rem 0.4rem;
+  white-space: nowrap;
+}
+
+.matchup-snapshot-badge--none {
+  font-style: italic;
+}
+
+.matchup-snapshot-badge--late {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .matchup-expand {
   flex-basis: 100%;
 }

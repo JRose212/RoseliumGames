@@ -53,4 +53,36 @@ const generateSnapshotForMatchup = async (matchupId) => {
   return { matchup, snapshotText };
 };
 
-module.exports = { generateSnapshotForMatchup };
+// Shared by the scheduled job (Phase 2) and the admin "Snapshot now"/
+// "Re-snapshot" callables (Phase 3) - the actual Firestore write for a
+// snapshot, so there's exactly one place that decides what a snapshot
+// write looks like. Always appends a versions/ entry (so a re-snapshot
+// keeps the old one in history) and overwrites the top-level doc with
+// the latest.
+const saveSnapshot = async (matchup, { snapshotText, snapshotSource, createdBy, snapshotLate }) => {
+  const snapshotAt = admin.firestore.Timestamp.now();
+  const snapshotFields = { snapshotText, snapshotAt, snapshotSource, snapshotLate: Boolean(snapshotLate) };
+
+  const batch = db().batch();
+  batch.set(db().collection("matchupSnapshots").doc(matchup.id), {
+    matchupId: matchup.id,
+    week: matchup.week,
+    homeUid: matchup.homeUid,
+    awayUid: matchup.awayUid,
+    ...snapshotFields,
+  });
+  batch.set(db().collection("matchupSnapshots").doc(matchup.id).collection("versions").doc(), {
+    ...snapshotFields,
+    createdBy,
+  });
+  batch.update(db().collection("matchups").doc(matchup.id), {
+    hasSnapshot: true,
+    snapshotAt,
+    snapshotSource,
+    snapshotLate: Boolean(snapshotLate),
+  });
+  await batch.commit();
+  return snapshotAt;
+};
+
+module.exports = { generateSnapshotForMatchup, saveSnapshot };

@@ -2,8 +2,12 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 const { runSnapshotSweep } = require("./src/snapshotJob");
+const { snapshotNow, resnapshot } = require("./src/snapshotAdminActions");
 
 admin.initializeApp();
+
+exports.snapshotNow = snapshotNow;
+exports.resnapshot = resnapshot;
 
 // Trivial health check - confirms the deploy pipeline works end to end.
 exports.ping = onRequest((req, res) => {

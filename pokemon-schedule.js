@@ -157,6 +157,7 @@
   firebase.initializeApp(config.firebaseConfig);
   const auth = firebase.auth();
   const db = firebase.firestore();
+  const functionsClient = firebase.functions();
   const regularWeeks = config.regularSeasonWeeks || 13;
   const itemSpriteUrl = (item) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${item}.png`;
   const trainingTypeByKey = new Map((config.trainingTypes || []).map((t) => [t.key, t]));
@@ -983,6 +984,61 @@
     URL.revokeObjectURL(url);
   };
 
+  // --- Admin kickoff snapshot controls (Snapshot now / Re-snapshot /
+  // Download snapshot) - the snapshot itself is generated and stored by
+  // Cloud Functions (functions/src/snapshotGenerator.js, kept in lockstep
+  // with exportMatchupCsv above), these just trigger/read it. ---
+
+  const runSnapshotNow = async (matchupId, btn) => {
+    btn.disabled = true;
+    try {
+      await functionsClient.httpsCallable("snapshotNow")({ matchupId });
+    } catch (error) {
+      window.alert(`Snapshot failed: ${error.message}`);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  const runResnapshot = async (matchupId, btn) => {
+    if (
+      !window.confirm(
+        "Replace the existing snapshot with a fresh one? The old snapshot stays in its history, but anything reading the snapshot from now on - including the results connector - sees the new one."
+      )
+    ) {
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await functionsClient.httpsCallable("resnapshot")({ matchupId });
+    } catch (error) {
+      window.alert(`Re-snapshot failed: ${error.message}`);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  const downloadSnapshot = async (matchupId) => {
+    try {
+      const doc = await db.collection("matchupSnapshots").doc(matchupId).get();
+      if (!doc.exists) {
+        window.alert("No snapshot found for this matchup.");
+        return;
+      }
+      const blob = new Blob([doc.data().snapshotText || ""], { type: "text/plain;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `snapshot-${matchupId}.txt`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      window.alert(`Download failed: ${error.message}`);
+    }
+  };
+
   // --- Admin "Export All Box Scores": every matchup, every week, in one
   // JSON file - same {home, away} shape you'd paste into a single game's
   // box score box, so this round-trips cleanly (back into this site, or
@@ -1394,6 +1450,22 @@
             const exportBtn = isAdmin()
               ? `<button type="button" class="btn btn-secondary export-matchup-btn" data-id="${m.id}">Export</button>`
               : "";
+            // Mirrors the Export button's admin-only gating - the snapshot
+            // itself is immutable once taken, these three controls are
+            // just "make one exist" / "replace it" / "see what's in it".
+            const snapshotBadge = isAdmin()
+              ? m.hasSnapshot
+                ? `<span class="matchup-snapshot-badge${m.snapshotLate ? " matchup-snapshot-badge--late" : ""}">${
+                    m.snapshotSource === "manual" ? "Manual" : "Auto"
+                  } snapshot${m.snapshotAt ? ` @ ${m.snapshotAt.toDate().toLocaleString()}` : ""}${m.snapshotLate ? " (late)" : ""}</span>`
+                : `<span class="matchup-snapshot-badge matchup-snapshot-badge--none">No snapshot yet</span>`
+              : "";
+            const snapshotBtns = isAdmin()
+              ? m.hasSnapshot
+                ? `<button type="button" class="btn btn-secondary snapshot-resnapshot-btn" data-id="${m.id}">Re-snapshot</button>
+                   <button type="button" class="btn btn-secondary snapshot-download-btn" data-id="${m.id}">Download snapshot</button>`
+                : `<button type="button" class="btn btn-secondary snapshot-now-btn" data-id="${m.id}">Snapshot now</button>`
+              : "";
             const summaryLine = m.status === "final" && m.shortSummary
               ? `<p class="matchup-summary">${escapeHtml(m.shortSummary)}</p>`
               : "";
@@ -1425,6 +1497,8 @@
                       <span class="matchup-score">${scoreText}</span>
                       ${declareBtn}
                       ${exportBtn}
+                      ${snapshotBadge}
+                      ${snapshotBtns}
                       ${summaryLine}
                       ${driveSummaryHtml}
                       ${boxScoreHtml}
@@ -1468,6 +1542,15 @@
         const matchup = matchups.find((m) => m.id === btn.dataset.id);
         if (matchup) exportMatchupCsv(matchup);
       });
+    });
+    weeksEl.querySelectorAll(".snapshot-now-btn").forEach((btn) => {
+      btn.addEventListener("click", () => runSnapshotNow(btn.dataset.id, btn));
+    });
+    weeksEl.querySelectorAll(".snapshot-resnapshot-btn").forEach((btn) => {
+      btn.addEventListener("click", () => runResnapshot(btn.dataset.id, btn));
+    });
+    weeksEl.querySelectorAll(".snapshot-download-btn").forEach((btn) => {
+      btn.addEventListener("click", () => downloadSnapshot(btn.dataset.id));
     });
   };
 
