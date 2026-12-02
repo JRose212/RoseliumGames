@@ -732,6 +732,45 @@
         showResultMessage(error instanceof SyntaxError ? `Invalid JSON: ${error.message}` : error.message, true);
         return;
       }
+      // Strict validation (functions/shared/boxScoreValidator.js) - same
+      // check the Schedule page's Submit Result runs, and what the
+      // results connector will run too. An exhibition's "snapshot" is
+      // just its two locked-in lineups (challengeLineups) - there's no
+      // separate frozen-data step the way the regular season needs one,
+      // since a lineup is already immutable from the moment it's
+      // submitted.
+      if (window.BoxScoreValidator) {
+        const [homeLineupDoc, awayLineupDoc] = await Promise.all([
+          db.collection("challengeLineups").doc(lineupId(c.id, homeUid(c))).get(),
+          db.collection("challengeLineups").doc(lineupId(c.id, awayUid(c))).get(),
+        ]);
+        const rosterByPosition = (doc) => {
+          const slots = (doc.exists && doc.data().slots) || {};
+          const map = {};
+          positions.forEach((pos) => {
+            if (slots[pos]) map[pos] = slots[pos].pokemonName;
+          });
+          return map;
+        };
+        const roster = { home: rosterByPosition(homeLineupDoc), away: rosterByPosition(awayLineupDoc) };
+        const { errors, warnings } = window.BoxScoreValidator.validateBoxScore({
+          boxScore: { home: box.home, away: box.away },
+          homeScore,
+          awayScore,
+          round: "exhibition",
+          roster,
+        });
+        if (errors.length) {
+          showResultMessage(`Box score has ${errors.length} problem(s) - fix these before declaring:\n${errors.map((e) => `- ${e.message}`).join("\n")}`, true);
+          return;
+        }
+        if (warnings.length) {
+          const proceed = window.confirm(
+            `Box score has ${warnings.length} warning(s) (unusual, but not necessarily wrong):\n${warnings.map((w) => `- ${w.message}`).join("\n")}\n\nDeclare anyway?`
+          );
+          if (!proceed) return;
+        }
+      }
     }
     const ts = firebase.firestore.FieldValue.serverTimestamp();
     const winnerUid = homeScore > awayScore ? homeUid(c) : awayUid(c);
