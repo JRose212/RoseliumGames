@@ -3,11 +3,17 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 const { runSnapshotSweep } = require("./src/snapshotJob");
 const { snapshotNow, resnapshot } = require("./src/snapshotAdminActions");
+const { buildApp } = require("./src/mcp/app");
 
 admin.initializeApp();
 
 exports.snapshotNow = snapshotNow;
 exports.resnapshot = resnapshot;
+
+// The remote MCP server + its OAuth endpoints (Phase 6). The MCP
+// endpoint itself is https://<this function's URL>/mcp - that's the
+// URL to paste into claude.ai's "Add custom connector" dialog.
+exports.mcpServer = onRequest(buildApp());
 
 // Trivial health check - confirms the deploy pipeline works end to end.
 exports.ping = onRequest((req, res) => {
