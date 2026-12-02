@@ -1655,8 +1655,9 @@
     // exists yet: declaring a result without one is still allowed, same
     // as always, since there's nothing to validate against.
     const boxDoc = await db.collection("boxScores").doc(pendingMatchupId).get();
-    if (boxDoc.exists && window.BoxScoreValidator) {
-      const box = boxDoc.data();
+    const box = boxDoc.exists ? boxDoc.data() : null;
+    let warningsAcknowledged = false;
+    if (box && window.BoxScoreValidator) {
       const snapshotDoc = await db.collection("matchupSnapshots").doc(pendingMatchupId).get();
       const roster = snapshotDoc.exists ? snapshotDoc.data().roster : undefined;
       const { errors, warnings } = window.BoxScoreValidator.validateBoxScore({
@@ -1675,91 +1676,73 @@
           `Box score has ${warnings.length} warning(s) (unusual, but not necessarily wrong):\n${warnings.map((w) => `- ${w.message}`).join("\n")}\n\nDeclare anyway?`
         );
         if (!proceed) return;
+        warningsAcknowledged = true;
       }
     }
-
-    const winnerUid = homeScore === awayScore ? null : homeScore > awayScore ? matchup.homeUid : matchup.awayUid;
 
     const injured = [...resultInjuryAreaEl.querySelectorAll("input[type=checkbox]:checked")].map((input) => ({
       uid: input.dataset.uid,
       slot: input.dataset.slot,
     }));
 
-    const isFirstDeclaration = matchup.status !== "final";
-    const scoreChanged = homeScore !== matchup.homeScore || awayScore !== matchup.awayScore;
-    const previousWinnerUid = matchup.winnerUid || null;
-    const winnerChanged = winnerUid !== previousWinnerUid;
-
-    // Firestore batches reject more than one write to the same document,
-    // so every field touched for a given team - injury flags, training
-    // bonus - has to land in a single merged update() call per uid.
-    const teamUpdates = new Map();
-    const mergeTeamUpdate = (uid, fields) => {
-      teamUpdates.set(uid, Object.assign(teamUpdates.get(uid) || {}, fields));
-    };
-
-    injured.forEach(({ uid, slot }) => {
-      mergeTeamUpdate(uid, { [`slots.${slot}.outForWeek`]: matchup.week + 1 });
+    // functions/shared/resultCore.js - same write-plan computation the
+    // results connector will use, so winner/bonus-session logic exists
+    // in exactly one place. See the plan doc for why this is a shared
+    // module instead of being duplicated in a Cloud Function.
+    const plan = window.ResultCore.computeResultWritePlan({
+      matchup: {
+        week: matchup.week,
+        round: matchup.round,
+        homeUid: matchup.homeUid,
+        awayUid: matchup.awayUid,
+        homeScore: matchup.homeScore,
+        awayScore: matchup.awayScore,
+        winnerUid: matchup.winnerUid,
+        status: matchup.status,
+        bonusClearedFromWinner: matchup.bonusClearedFromWinner,
+        resultVersion: matchup.resultVersion,
+      },
+      homeScore,
+      awayScore,
+      driveSummary: resultDriveSummaryEl.value.trim(),
+      shortSummary: resultShortSummaryEl.value.trim(),
+      injuredSlots: injured,
+      teamBonusSessions: {
+        [matchup.homeUid]: teamsByUid.get(matchup.homeUid)?.training?.bonusSessionsAvailable || 0,
+        [matchup.awayUid]: teamsByUid.get(matchup.awayUid)?.training?.bonusSessionsAvailable || 0,
+      },
+      homeTeamName: teamName(matchup.homeUid),
+      awayTeamName: teamName(matchup.awayUid),
     });
-
-    // A losing team banks a bonus training session for the weeks ahead; a
-    // winning team's banked sessions reset to zero. Whenever a game's winner
-    // changes - a first result, a blank result filled in, or a correction -
-    // the old outcome is undone before the new one applies. The sessions a
-    // winner lost are kept on the matchup so that undo can restore them;
-    // games from before that field existed just restore none. Editing a
-    // game without changing its winner leaves bonus sessions alone.
-    const matchupFields = {};
-    if (winnerChanged) {
-      const opponentOf = (uid) => (uid === matchup.homeUid ? matchup.awayUid : matchup.homeUid);
-      const bonus = new Map(
-        [matchup.homeUid, matchup.awayUid].map((uid) => [uid, teamsByUid.get(uid)?.training?.bonusSessionsAvailable || 0])
-      );
-      if (previousWinnerUid) {
-        const previousLoserUid = opponentOf(previousWinnerUid);
-        bonus.set(previousWinnerUid, bonus.get(previousWinnerUid) + (matchup.bonusClearedFromWinner || 0));
-        bonus.set(previousLoserUid, Math.max(0, bonus.get(previousLoserUid) - 1));
-      }
-      matchupFields.bonusClearedFromWinner = 0;
-      if (winnerUid) {
-        const loserUid = opponentOf(winnerUid);
-        matchupFields.bonusClearedFromWinner = bonus.get(winnerUid);
-        bonus.set(winnerUid, 0);
-        bonus.set(loserUid, bonus.get(loserUid) + 1);
-      }
-      bonus.forEach((sessions, uid) => mergeTeamUpdate(uid, { "training.bonusSessionsAvailable": sessions }));
-    }
-
-    const resultText = winnerUid
-      ? `${teamName(winnerUid)} defeated ${teamName(winnerUid === matchup.homeUid ? matchup.awayUid : matchup.homeUid)} ${Math.max(homeScore, awayScore)}-${Math.min(homeScore, awayScore)} (Week ${matchup.week})`
-      : `${teamName(matchup.homeUid)} and ${teamName(matchup.awayUid)} tied ${homeScore}-${awayScore} (Week ${matchup.week})`;
-    // Editing only the summaries of a final game stays quiet.
-    const announceText = isFirstDeclaration ? resultText : scoreChanged ? `Score updated: ${resultText}` : null;
 
     try {
       const batch = db.batch();
-      batch.update(db.collection("matchups").doc(pendingMatchupId), {
-        homeScore,
-        awayScore,
-        winnerUid,
-        driveSummary: resultDriveSummaryEl.value.trim(),
-        shortSummary: resultShortSummaryEl.value.trim(),
-        status: "final",
-        ...matchupFields,
-      });
-      teamUpdates.forEach((fields, uid) => {
+      batch.update(db.collection("matchups").doc(pendingMatchupId), plan.matchupUpdate);
+      Object.entries(plan.teamUpdates).forEach(([uid, fields]) => {
         batch.update(db.collection("teams").doc(uid), fields);
       });
-      if (announceText) {
+      batch.set(db.collection("matchupResults").doc(pendingMatchupId).collection("versions").doc(String(plan.resultVersion)), {
+        matchupId: pendingMatchupId,
+        version: plan.resultVersion,
+        homeScore,
+        awayScore,
+        driveSummary: plan.matchupUpdate.driveSummary,
+        shortSummary: plan.matchupUpdate.shortSummary,
+        boxScore: box ? { home: box.home, away: box.away } : null,
+        postedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        postedVia: "admin_form",
+        warningsAcknowledged,
+      });
+      if (plan.announceText) {
         batch.set(db.collection("chatMessages").doc(), {
           uid: auth.currentUser.uid,
           system: true,
-          text: announceText,
+          text: plan.announceText,
           createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         });
       }
       await batch.commit();
-      if (announceText) notifyDiscord(announceText);
+      if (plan.announceText) notifyDiscord(plan.announceText);
       closeResultModal();
     } catch (error) {
       showResultMessage(error.message, true);

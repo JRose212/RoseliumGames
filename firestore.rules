@@ -72,8 +72,19 @@ service cloud.firestore {
       // pokemon-draft.js/pokemon-dex.js) - cheerleaders are purely
       // cosmetic, so this can't be used to touch a roster, training, or
       // anything that actually matters.
+      //
+      // The self-edit clause additionally blocks touching slots while
+      // rosterLocked is true (set by a kickoff snapshot, cleared when
+      // the matchup is declared final - see functions/src/snapshotService.js
+      // and functions/shared/resultCore.js) - everything else about your
+      // own team (training, teamName, photo, cheerSlots) stays editable
+      // while locked, only the roster/lineup itself is frozen. The trade-
+      // acceptance escape hatch below is intentionally NOT lock-gated -
+      // out of scope for this phase, revisit if it matters in practice.
       allow update: if isSignedIn() && (
-        request.auth.uid == uid || isOverdueAutodraftFor(uid) || isAdmin() ||
+        (request.auth.uid == uid &&
+         (resource.data.rosterLocked != true || !request.resource.data.diff(resource.data).affectedKeys().hasAny(["slots"]))) ||
+        isOverdueAutodraftFor(uid) || isAdmin() ||
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["cheerSlots"]) ||
         (request.resource.data.get("tradeId", null) is string &&
          isPendingTradeBetween(request.resource.data.tradeId, uid, request.auth.uid) &&
@@ -220,6 +231,18 @@ service cloud.firestore {
       match /versions/{versionId} {
         allow read: if isAdmin();
       }
+    }
+
+    // Result history - one doc per declare/re-declare, written by the
+    // admin form (functions/shared/resultCore.js's write plan) and later
+    // by the results connector. Audit trail only: standings/stats read
+    // the live matchups/boxScores docs, never this. Admin-only for now -
+    // nothing in the UI reads it yet, open it up if that changes.
+    // Append-only, same as gamePlays/versions.
+    match /matchupResults/{matchupId}/versions/{versionId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
     }
 
     // --- Exhibition Challenges (pokemon-challenges.html) ---

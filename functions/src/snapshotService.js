@@ -95,6 +95,11 @@ const saveSnapshot = async (matchup, { snapshotText, roster, snapshotSource, cre
     snapshotSource,
     snapshotLate: Boolean(snapshotLate),
   });
+  // Locks both teams' roster/lineup edits until this matchup is final
+  // (cleared by resultCore's write plan in Phase 5) - firestore.rules
+  // enforces this on the teams/{uid} slots field, not just the UI.
+  batch.update(db().collection("teams").doc(matchup.homeUid), { rosterLocked: true });
+  batch.update(db().collection("teams").doc(matchup.awayUid), { rosterLocked: true });
   await batch.commit();
   return snapshotAt;
 };
