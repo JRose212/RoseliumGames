@@ -205,6 +205,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Kickoff snapshots (frozen roster/training CSV per matchup) - written
+    // only by Cloud Functions via the Admin SDK, which bypasses these
+    // rules entirely, so there's no create/update/delete rule here at all
+    // (default-deny is correct - nothing should write this from a client).
+    // Admin-only read, unlike matchups/boxScores - these carry rosters
+    // that weren't necessarily meant to be public at that moment, and
+    // nothing non-admin needs to read one directly (the matchup doc's own
+    // hasSnapshot/snapshotAt/snapshotSource/snapshotLate fields are what
+    // everyone else sees, via the existing matchups read rule above).
+    match /matchupSnapshots/{matchupId} {
+      allow read: if isAdmin();
+
+      match /versions/{versionId} {
+        allow read: if isAdmin();
+      }
+    }
+
     // --- Exhibition Challenges (pokemon-challenges.html) ---
     // Kept out of matchups/boxScores entirely so standings, stats and the
     // season export never see them.
