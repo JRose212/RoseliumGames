@@ -34,9 +34,22 @@ const loadSide = async (uid, matchupDate) => {
   };
 };
 
+// slot -> pokemonName, straight from the roster data (not re-parsed out
+// of the CSV text) - this is what Phase 4's validator checks a posted
+// box score's pokemonName against, so it needs structured data, not text.
+const rosterByPosition = (slots) => {
+  const map = {};
+  constants.pokemonPositions.forEach((position) => {
+    const pick = (slots || {})[position];
+    if (pick) map[position] = pick.pokemonName;
+  });
+  return map;
+};
+
 // The one thing both the scheduled snapshot job and the admin "Snapshot
 // now"/"Re-snapshot" callables need: the exact CSV text the admin Export
-// button would produce for this matchup right now.
+// button would produce for this matchup right now, plus the structured
+// roster the box-score validator checks pokemonName against.
 const generateSnapshotForMatchup = async (matchupId) => {
   const matchupSnap = await db().collection("matchups").doc(matchupId).get();
   if (!matchupSnap.exists) throw new Error(`Matchup ${matchupId} not found.`);
@@ -50,7 +63,8 @@ const generateSnapshotForMatchup = async (matchupId) => {
   const weekMatchups = weekSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
   const snapshotText = generateSnapshotCsv({ matchup, weekMatchups, home, away, constants });
-  return { matchup, snapshotText };
+  const roster = { home: rosterByPosition(home.slots), away: rosterByPosition(away.slots) };
+  return { matchup, snapshotText, roster };
 };
 
 // Shared by the scheduled job (Phase 2) and the admin "Snapshot now"/
@@ -59,9 +73,9 @@ const generateSnapshotForMatchup = async (matchupId) => {
 // write looks like. Always appends a versions/ entry (so a re-snapshot
 // keeps the old one in history) and overwrites the top-level doc with
 // the latest.
-const saveSnapshot = async (matchup, { snapshotText, snapshotSource, createdBy, snapshotLate }) => {
+const saveSnapshot = async (matchup, { snapshotText, roster, snapshotSource, createdBy, snapshotLate }) => {
   const snapshotAt = admin.firestore.Timestamp.now();
-  const snapshotFields = { snapshotText, snapshotAt, snapshotSource, snapshotLate: Boolean(snapshotLate) };
+  const snapshotFields = { snapshotText, roster, snapshotAt, snapshotSource, snapshotLate: Boolean(snapshotLate) };
 
   const batch = db().batch();
   batch.set(db().collection("matchupSnapshots").doc(matchup.id), {

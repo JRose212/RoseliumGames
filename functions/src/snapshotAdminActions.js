@@ -20,10 +20,10 @@ const snapshotNow = onCall(async (request) => {
   if (matchup.hasSnapshot) {
     throw new HttpsError("already-exists", "This matchup already has a snapshot - use Re-snapshot instead.");
   }
-  const { snapshotText } = await generateSnapshotForMatchup(matchupId);
+  const { snapshotText, roster } = await generateSnapshotForMatchup(matchupId);
   // Manual snapshots are a deliberate admin action, not the scheduled
   // job catching up late, so snapshotLate never applies here.
-  await saveSnapshot(matchup, { snapshotText, snapshotSource: "manual", createdBy: request.auth.uid, snapshotLate: false });
+  await saveSnapshot(matchup, { snapshotText, roster, snapshotSource: "manual", createdBy: request.auth.uid, snapshotLate: false });
   return { ok: true };
 });
 
@@ -40,8 +40,8 @@ const resnapshot = onCall(async (request) => {
   if (!matchup.hasSnapshot) {
     throw new HttpsError("failed-precondition", "This matchup has no snapshot yet - use Snapshot Now instead.");
   }
-  const { snapshotText } = await generateSnapshotForMatchup(matchupId);
-  await saveSnapshot(matchup, { snapshotText, snapshotSource: "manual", createdBy: request.auth.uid, snapshotLate: false });
+  const { snapshotText, roster } = await generateSnapshotForMatchup(matchupId);
+  await saveSnapshot(matchup, { snapshotText, roster, snapshotSource: "manual", createdBy: request.auth.uid, snapshotLate: false });
   return { ok: true };
 });
 

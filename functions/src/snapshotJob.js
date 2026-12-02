@@ -26,9 +26,9 @@ const findDueMatchups = async (nowMs) => {
 // about here; Phase 3's admin re-snapshot callable is the only other
 // writer of matchupSnapshots, and it's additive (appends a new version).
 const snapshotMatchup = async (matchup, nowMs) => {
-  const { snapshotText } = await generateSnapshotForMatchup(matchup.id);
+  const { snapshotText, roster } = await generateSnapshotForMatchup(matchup.id);
   const snapshotLate = nowMs - matchup.date.toMillis() > LATE_THRESHOLD_MS;
-  await saveSnapshot(matchup, { snapshotText, snapshotSource: "auto", createdBy: "system", snapshotLate });
+  await saveSnapshot(matchup, { snapshotText, roster, snapshotSource: "auto", createdBy: "system", snapshotLate });
 };
 
 // Called by the every-1-minute scheduled function, and reusable from a

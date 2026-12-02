@@ -1649,6 +1649,35 @@
       showResultMessage("Playoff games can't end in a tie - enter the final score after overtime.", true);
       return;
     }
+
+    // Strict validation (functions/shared/boxScoreValidator.js) - same
+    // check the results connector runs. Only when a box score actually
+    // exists yet: declaring a result without one is still allowed, same
+    // as always, since there's nothing to validate against.
+    const boxDoc = await db.collection("boxScores").doc(pendingMatchupId).get();
+    if (boxDoc.exists && window.BoxScoreValidator) {
+      const box = boxDoc.data();
+      const snapshotDoc = await db.collection("matchupSnapshots").doc(pendingMatchupId).get();
+      const roster = snapshotDoc.exists ? snapshotDoc.data().roster : undefined;
+      const { errors, warnings } = window.BoxScoreValidator.validateBoxScore({
+        boxScore: { home: box.home, away: box.away },
+        homeScore,
+        awayScore,
+        round: matchup.round,
+        roster,
+      });
+      if (errors.length) {
+        showResultMessage(`Box score has ${errors.length} problem(s) - fix these before declaring:\n${errors.map((e) => `- ${e.message}`).join("\n")}`, true);
+        return;
+      }
+      if (warnings.length) {
+        const proceed = window.confirm(
+          `Box score has ${warnings.length} warning(s) (unusual, but not necessarily wrong):\n${warnings.map((w) => `- ${w.message}`).join("\n")}\n\nDeclare anyway?`
+        );
+        if (!proceed) return;
+      }
+    }
+
     const winnerUid = homeScore === awayScore ? null : homeScore > awayScore ? matchup.homeUid : matchup.awayUid;
 
     const injured = [...resultInjuryAreaEl.querySelectorAll("input[type=checkbox]:checked")].map((input) => ({
