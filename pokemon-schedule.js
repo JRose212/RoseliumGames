@@ -290,6 +290,37 @@
     return result;
   };
 
+  // Converts a wall-clock date/time as read in `timeZone` into the actual
+  // instant it refers to, DST-safe, without a timezone library - formats
+  // the same guessed instant in both the target zone and in UTC and uses
+  // the textual difference between them as the zone's offset (which
+  // cancels out whatever the runtime's own default timezone happens to
+  // be, since both renderings go through it identically).
+  const zonedTimeToUtc = (year, month, day, hour, minute, timeZone) => {
+    const guess = new Date(Date.UTC(year, month, day, hour, minute));
+    const asZoned = new Date(guess.toLocaleString("en-US", { timeZone }));
+    const asUtc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
+    return new Date(guess.getTime() + (asUtc.getTime() - asZoned.getTime()));
+  };
+
+  const TIME_LABEL_TO_HOUR = { "1:00 PM": 13, "4:00 PM": 16, "8:00 PM": 20 };
+
+  // dateForDay() only carries the correct calendar day (deliberately
+  // pinned to noon so the +N-days arithmetic can't drift across a DST
+  // boundary) - this bakes in the slot's real kickoff hour, always read
+  // as America/New_York regardless of the admin's own browser timezone,
+  // which is what every matchup's stored `date` is actually supposed to
+  // represent (the kickoff instant, not just "some time that day").
+  const kickoffDate = (dayDate, timeLabel) =>
+    zonedTimeToUtc(
+      dayDate.getFullYear(),
+      dayDate.getMonth(),
+      dayDate.getDate(),
+      TIME_LABEL_TO_HOUR[timeLabel] ?? 20,
+      0,
+      "America/New_York"
+    );
+
   const showGenerateMessage = (text, isError) => {
     generateMessageEl.hidden = false;
     generateMessageEl.className = `status${isError ? " error" : ""}`;
@@ -492,8 +523,8 @@
       const timeA = matchupTime(a, weekMatchups);
       const timeB = matchupTime(b, weekMatchups);
       const startDate = seasonState.startDate.toDate();
-      const newDateA = firebase.firestore.Timestamp.fromDate(dateForDay(startDate, a.week, b.day));
-      const newDateB = firebase.firestore.Timestamp.fromDate(dateForDay(startDate, b.week, a.day));
+      const newDateA = firebase.firestore.Timestamp.fromDate(kickoffDate(dateForDay(startDate, a.week, b.day), timeB));
+      const newDateB = firebase.firestore.Timestamp.fromDate(kickoffDate(dateForDay(startDate, b.week, a.day), timeA));
       const batch = db.batch();
       // Swapping day/date alone isn't enough once two matchups can share a
       // day but differ by kickoff time (e.g. two Sunday games) - carrying
@@ -578,7 +609,7 @@
     if (!window.confirm(`Move ${label} (Week ${m.week}) to ${dayLabel[day]} ${time}?`)) return;
 
     try {
-      const date = firebase.firestore.Timestamp.fromDate(dateForDay(seasonState.startDate.toDate(), m.week, day));
+      const date = firebase.firestore.Timestamp.fromDate(kickoffDate(dateForDay(seasonState.startDate.toDate(), m.week, day), time));
       const batch = db.batch();
       batch.update(db.collection("matchups").doc(m.id), { day, date, time });
       // Older games have no stored time - it's derived from their position
@@ -724,14 +755,13 @@
         const pairs = rrRounds[(week - 1) % rrRounds.length];
         const assigned = assignDays(pairs, week - 1);
         assigned.forEach(({ pair, day, time }, idx) => {
-          const date = dateForDay(startDate, week, day);
           const matchupId = `w${String(week).padStart(2, "0")}-m${idx + 1}`;
           batch.set(db.collection("matchups").doc(matchupId), {
             week,
             round: "regular",
             day,
             time,
-            date: firebase.firestore.Timestamp.fromDate(date),
+            date: firebase.firestore.Timestamp.fromDate(kickoffDate(dateForDay(startDate, week, day), time)),
             homeUid: pair[0],
             awayUid: pair[1],
             homeScore: null,
@@ -1848,7 +1878,7 @@
         round: "quarterfinal",
         day,
         time,
-        date: firebase.firestore.Timestamp.fromDate(dateForDay(startDate, 14, day)),
+        date: firebase.firestore.Timestamp.fromDate(kickoffDate(dateForDay(startDate, 14, day), time)),
         homeUid: pair[0],
         awayUid: pair[1],
         homeScore: null,
@@ -1877,7 +1907,7 @@
         round: "semifinal",
         day,
         time,
-        date: firebase.firestore.Timestamp.fromDate(dateForDay(startDate, 15, day)),
+        date: firebase.firestore.Timestamp.fromDate(kickoffDate(dateForDay(startDate, 15, day), time)),
         homeUid: pair[0],
         awayUid: pair[1],
         homeScore: null,
@@ -1900,7 +1930,7 @@
       round: "pokebowl",
       day: "sun",
       time: "8:00 PM",
-      date: firebase.firestore.Timestamp.fromDate(dateForDay(startDate, 16, "sun")),
+      date: firebase.firestore.Timestamp.fromDate(kickoffDate(dateForDay(startDate, 16, "sun"), "8:00 PM")),
       homeUid: winners[0],
       awayUid: winners[1],
       homeScore: null,
