@@ -75,8 +75,13 @@ const buildApp = () => {
       transport.close();
       server.close();
     });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
+    try {
+      await server.connect(transport);
+      await transport.handleRequest(req, res, req.body);
+    } catch (error) {
+      console.log(`mcpHandler error: ${error && error.stack ? error.stack : error}`);
+      if (!res.headersSent) res.status(500).json({ error: "Internal server error" });
+    }
   };
 
   app.post("/mcp", requireBearerAuth({ verifier: provider, resourceMetadataUrl }), express.json(), mcpHandler);
