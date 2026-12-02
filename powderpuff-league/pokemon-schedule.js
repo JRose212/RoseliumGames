@@ -1226,6 +1226,12 @@
   // snap every week back to the default.
   const weekOpenOverrides = new Map();
 
+  // Same problem, one level down: a live update from ANY manager's action
+  // re-runs renderWeeks() for everyone, which would otherwise snap an
+  // open Game Summary back closed while someone's mid-read. Keyed on
+  // "<matchupId>:drive".
+  const matchupSectionOpenOverrides = new Map();
+
   // The week that starts expanded: the earliest week with a game not yet
   // final, or the last week once everything's been played.
   const currentWeekForDisplay = () => {
@@ -1268,10 +1274,11 @@
               : "";
             const summaryLine =
               m.status === "final" && m.shortSummary ? `<p class="matchup-summary">${escapeHtml(m.shortSummary)}</p>` : "";
+            const driveOpen = matchupSectionOpenOverrides.get(`${m.id}:drive`) || false;
             const driveSummaryHtml =
               m.status === "final" && m.driveSummary
                 ? `
-                <details class="roster-set matchup-expand">
+                <details class="roster-set matchup-expand" data-id="${m.id}" data-kind="drive"${driveOpen ? " open" : ""}>
                   <summary class="roster-set-title">Game Summary</summary>
                   <div class="roster-set-group"><p>${escapeHtml(m.driveSummary).replace(/\n/g, "<br>")}</p></div>
                 </details>
@@ -1309,6 +1316,11 @@
     weeksEl.querySelectorAll(".week-collapse").forEach((detailsEl) => {
       detailsEl.addEventListener("toggle", () => {
         weekOpenOverrides.set(Number(detailsEl.dataset.week), detailsEl.open);
+      });
+    });
+    weeksEl.querySelectorAll(".matchup-expand").forEach((detailsEl) => {
+      detailsEl.addEventListener("toggle", () => {
+        matchupSectionOpenOverrides.set(`${detailsEl.dataset.id}:${detailsEl.dataset.kind}`, detailsEl.open);
       });
     });
     weeksEl.querySelectorAll(".potw-open-btn").forEach((btn) => {

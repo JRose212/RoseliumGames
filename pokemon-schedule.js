@@ -1429,6 +1429,13 @@
   // the default. Weeks the viewer hasn't touched follow the default.
   const weekOpenOverrides = new Map();
 
+  // Same problem, one level down: a live update from ANY manager's action
+  // (declaring a different game, saving a box score, anything that
+  // touches matchups/boxScores) re-runs renderWeeks() for everyone, which
+  // would otherwise snap an open Drive Summary/Box Score back closed
+  // while someone's mid-read. Keyed by "<matchupId>:drive"/"<matchupId>:box".
+  const matchupSectionOpenOverrides = new Map();
+
   // The week that should start expanded - the earliest regular-season
   // week with a game not yet final, or (once the whole regular season is
   // done) whichever week is highest, so an in-progress playoff round
@@ -1505,9 +1512,10 @@
               ? `<p class="matchup-summary">${escapeHtml(m.shortSummary)}</p>`
               : "";
 
+            const driveOpen = matchupSectionOpenOverrides.get(`${m.id}:drive`) || false;
             const driveSummaryHtml = m.status === "final" && m.driveSummary
               ? `
-                <details class="roster-set matchup-expand">
+                <details class="roster-set matchup-expand" data-id="${m.id}" data-kind="drive"${driveOpen ? " open" : ""}>
                   <summary class="roster-set-title">Drive Summary</summary>
                   <div class="roster-set-group"><p>${escapeHtml(m.driveSummary).replace(/\n/g, "<br>")}</p></div>
                 </details>
@@ -1515,9 +1523,10 @@
               : "";
 
             const box = m.status === "final" ? boxScoresByMatchupId.get(m.id) : null;
+            const boxOpen = matchupSectionOpenOverrides.get(`${m.id}:box`) || false;
             const boxScoreHtml = box
               ? `
-                <details class="roster-set matchup-expand">
+                <details class="roster-set matchup-expand" data-id="${m.id}" data-kind="box"${boxOpen ? " open" : ""}>
                   <summary class="roster-set-title">Box Score</summary>
                   <div class="roster-set-group">
                     <div class="box-score-sides">${boxScoreSideTableHtml(teamsByUid.get(m.homeUid), box.home)}${boxScoreSideTableHtml(teamsByUid.get(m.awayUid), box.away)}</div>
@@ -1557,6 +1566,11 @@
     weeksEl.querySelectorAll(".week-collapse").forEach((detailsEl) => {
       detailsEl.addEventListener("toggle", () => {
         weekOpenOverrides.set(Number(detailsEl.dataset.week), detailsEl.open);
+      });
+    });
+    weeksEl.querySelectorAll(".matchup-expand").forEach((detailsEl) => {
+      detailsEl.addEventListener("toggle", () => {
+        matchupSectionOpenOverrides.set(`${detailsEl.dataset.id}:${detailsEl.dataset.kind}`, detailsEl.open);
       });
     });
     weeksEl.querySelectorAll(".potw-open-btn").forEach((btn) => {

@@ -80,6 +80,11 @@
   let matchups = [];
   let challenges = [];
   let resultsById = new Map(); // challengeId -> { key, data } (participants/admin only)
+  // A live update from the teams/matchups/challenges listeners re-runs
+  // renderHistory() for everyone, which would otherwise snap an open
+  // Drive Summary/Box Score back closed while someone's mid-read. Keyed
+  // on "<challengeId>:drive"/"<challengeId>:box".
+  const resultSectionOpenOverrides = new Map();
 
   const isRealAdmin = () =>
     Boolean(currentUser && config.adminUid && config.adminUid !== "YOUR_ADMIN_UID" && currentUser.uid === config.adminUid);
@@ -339,16 +344,18 @@
         const details = canSeeDetails ? resultsById.get(c.id) : null;
         const data = details && details.data;
         const summaryLine = data && data.shortSummary ? `<p class="matchup-summary">${escapeHtml(data.shortSummary)}</p>` : "";
+        const driveOpen = resultSectionOpenOverrides.get(`${c.id}:drive`) || false;
         const driveHtml =
           data && data.driveSummary
-            ? `<details class="roster-set matchup-expand">
+            ? `<details class="roster-set matchup-expand" data-id="${c.id}" data-kind="drive"${driveOpen ? " open" : ""}>
                  <summary class="roster-set-title">Drive Summary</summary>
                  <div class="roster-set-group"><p>${escapeHtml(data.driveSummary).replace(/\n/g, "<br>")}</p></div>
                </details>`
             : "";
+        const boxOpen = resultSectionOpenOverrides.get(`${c.id}:box`) || false;
         const boxHtml =
           data && (Array.isArray(data.home) || Array.isArray(data.away))
-            ? `<details class="roster-set matchup-expand">
+            ? `<details class="roster-set matchup-expand" data-id="${c.id}" data-kind="box"${boxOpen ? " open" : ""}>
                  <summary class="roster-set-title">Box Score</summary>
                  <div class="roster-set-group">
                    <div class="box-score-sides">${boxScoreSideTableHtml(teamsByUid.get(homeUid(c)), data.home)}${boxScoreSideTableHtml(teamsByUid.get(awayUid(c)), data.away)}</div>
@@ -372,6 +379,11 @@
     historyListEl.querySelectorAll(".challenge-result-btn").forEach((btn) =>
       btn.addEventListener("click", () => openResultModal(btn.dataset.id))
     );
+    historyListEl.querySelectorAll(".matchup-expand").forEach((detailsEl) => {
+      detailsEl.addEventListener("toggle", () => {
+        resultSectionOpenOverrides.set(`${detailsEl.dataset.id}:${detailsEl.dataset.kind}`, detailsEl.open);
+      });
+    });
   };
 
   const renderAll = () => {
