@@ -83,7 +83,7 @@ service cloud.firestore {
       // out of scope for this phase, revisit if it matters in practice.
       allow update: if isSignedIn() && (
         (request.auth.uid == uid &&
-         (resource.data.rosterLocked != true || !request.resource.data.diff(resource.data).affectedKeys().hasAny(["slots"]))) ||
+         (resource.data.get("rosterLocked", false) != true || !request.resource.data.diff(resource.data).affectedKeys().hasAny(["slots"]))) ||
         isOverdueAutodraftFor(uid) || isAdmin() ||
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["cheerSlots"]) ||
         (request.resource.data.get("tradeId", null) is string &&
