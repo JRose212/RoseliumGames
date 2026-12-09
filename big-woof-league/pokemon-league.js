@@ -146,6 +146,7 @@
           <button type="button" class="btn" id="auth-signup-btn">Create Account</button>
           <button type="button" class="btn btn-secondary" id="auth-signin-btn">Sign In</button>
         </div>
+        <button type="button" class="auth-forgot-btn" id="auth-forgot-btn">Forgot password?</button>
       </form>
       <p class="status" id="auth-message" hidden></p>
     `;
@@ -190,6 +191,23 @@
       const password = document.getElementById("auth-password").value;
       try {
         await auth.signInWithEmailAndPassword(email, password);
+      } catch (error) {
+        showMessage(error.message, true);
+      }
+    });
+
+    document.getElementById("auth-forgot-btn").addEventListener("click", async () => {
+      const email = document.getElementById("auth-email").value.trim();
+      if (!email) {
+        showMessage("Enter your email above, then click Forgot password.", true);
+        return;
+      }
+      try {
+        await auth.sendPasswordResetEmail(email);
+        // Firebase deliberately doesn't reveal whether the email has an
+        // account (same enumeration protection that makes failed sign-ins
+        // generic) - this message is accurate either way.
+        showMessage("If an account exists for that email, a password reset link is on its way - check your inbox (and spam folder).", false);
       } catch (error) {
         showMessage(error.message, true);
       }

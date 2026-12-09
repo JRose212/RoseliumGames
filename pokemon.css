@@ -147,6 +147,17 @@ body[data-page^="pokemon-"] .jump-nav a {
   flex: 1;
 }
 
+.auth-forgot-btn {
+  justify-self: start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-strong);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .auth-identity {
   display: flex;
   align-items: center;
