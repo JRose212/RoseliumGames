@@ -81,6 +81,19 @@
     return detail;
   };
 
+  // heightM/weightKg are stored metric (PokeAPI's own units), displayed
+  // in feet/inches and pounds - same formula as pokemon-dex.js/draft.js.
+  const formatImperial = (heightM, weightKg) => {
+    const totalInches = Math.round(heightM * 39.3701);
+    const feet = Math.floor(totalInches / 12);
+    const inches = totalInches % 12;
+    const lbs = (weightKg * 2.20462).toFixed(1);
+    return `${feet}'${inches}" · ${lbs} lbs`;
+  };
+
+  const typeBadgesHtml = (types) =>
+    (types || []).map((t) => `<span class="type-badge type-badge--${escapeHtml(t)}">${escapeHtml(t)}</span>`).join("");
+
   const typeWheelOrder = config.typeWheelOrder || [];
 
   // picks: array of filled slot values ({pokemonId, ...}) for one
@@ -605,17 +618,25 @@
       .map((position) => ({ position, pick: (team.slots || {})[position] }))
       .filter((entry) => entry.pick);
 
+  // Type/height/weight is shown collapsed by default and fetched lazily
+  // on first expand - up to 26 entries per side already fills the grid's
+  // scroll area, so always-on detail for every row would just push
+  // everything else out of view instead of helping anyone decide.
   const renderTradePickGrid = (el, team, selectedMap, disabledIds) => {
     const entries = filledSlotsOf(team);
     el.innerHTML = entries
       .map(({ position, pick }) => {
         const checked = selectedMap.has(pick.pokemonId);
         const disabled = disabledIds && disabledIds.has(pick.pokemonId);
-        return `<label class="trade-pick-item${disabled ? " trade-pick-item--disabled" : ""}">
-                  <input type="checkbox" data-id="${pick.pokemonId}" data-position="${escapeHtml(position)}" data-name="${escapeHtml(pick.pokemonName)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} />
-                  <img class="roster-row-sprite" src="${spriteUrl(pick.pokemonId)}" alt="" loading="lazy" />
-                  <span>${escapeHtml(pick.pokemonName)} <span class="roster-row-position">(${escapeHtml(position)})</span></span>
-                </label>`;
+        return `<div class="trade-pick-row">
+                  <label class="trade-pick-item${disabled ? " trade-pick-item--disabled" : ""}">
+                    <input type="checkbox" data-id="${pick.pokemonId}" data-position="${escapeHtml(position)}" data-name="${escapeHtml(pick.pokemonName)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} />
+                    <img class="roster-row-sprite" src="${spriteUrl(pick.pokemonId)}" alt="" loading="lazy" />
+                    <span>${escapeHtml(pick.pokemonName)} <span class="roster-row-position">(${escapeHtml(position)})</span></span>
+                  </label>
+                  <button type="button" class="trade-pick-info-btn" data-id="${pick.pokemonId}" aria-expanded="false" aria-label="Show ${escapeHtml(pick.pokemonName)}'s type, height, and weight">ⓘ</button>
+                  <div class="trade-pick-detail" id="trade-detail-${pick.pokemonId}" hidden></div>
+                </div>`;
       })
       .join("");
     el.querySelectorAll('input[type="checkbox"]').forEach((input) => {
@@ -627,6 +648,29 @@
           selectedMap.delete(id);
         }
         validateTradeSelection();
+      });
+    });
+    el.querySelectorAll(".trade-pick-info-btn").forEach((btn) => {
+      btn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const id = Number(btn.dataset.id);
+        const detailEl = document.getElementById(`trade-detail-${id}`);
+        if (!detailEl) return;
+        const opening = detailEl.hidden;
+        detailEl.hidden = !opening;
+        btn.setAttribute("aria-expanded", String(opening));
+        if (!opening || detailEl.dataset.loaded) return;
+        detailEl.textContent = "Loading…";
+        try {
+          const detail = await fetchDetail(id);
+          detailEl.innerHTML = `${typeBadgesHtml(detail.types)}<span class="trade-pick-detail-dims">${escapeHtml(
+            formatImperial(detail.heightM, detail.weightKg)
+          )}</span>`;
+          detailEl.dataset.loaded = "1";
+        } catch (error) {
+          detailEl.textContent = "Unable to load details.";
+        }
       });
     });
   };

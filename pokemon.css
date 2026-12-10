@@ -1145,6 +1145,47 @@ details[open].week-collapse > .roster-set-title .potw-collapsed {
   image-rendering: pixelated;
 }
 
+.trade-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.trade-pick-row .trade-pick-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.trade-pick-info-btn {
+  flex: 0 0 auto;
+  background: none;
+  border: none;
+  padding: 0.2rem 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.trade-pick-info-btn:hover {
+  color: var(--accent-strong);
+}
+
+.trade-pick-detail {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding: 0 0.4rem 0.35rem 2.3rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.trade-pick-detail-dims {
+  white-space: nowrap;
+}
+
 .trade-pending-card {
   margin-top: 0.75rem;
 }
