@@ -13,17 +13,10 @@
 // opponent lineup). Types/abilities never change, so there's no TTL -
 // once cached, cached for good.
 const admin = require("firebase-admin");
+const { slugify } = require("./nameMatch");
 
 const db = () => admin.firestore();
 const API_BASE = "https://pokeapi.co/api/v2";
-
-const slugify = (name) =>
-  String(name || "")
-    .toLowerCase()
-    .trim()
-    .replace(/['’.]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 
 const fetchFromApi = async (slug) => {
   const response = await fetch(`${API_BASE}/pokemon/${slug}`);

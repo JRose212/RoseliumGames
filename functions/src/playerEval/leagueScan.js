@@ -9,6 +9,7 @@
 const admin = require("firebase-admin");
 const { GROUP_OF_SLOT, GROUPS, KEY_STATS, EXTRA_DISPLAY_STAT_BY_GROUP, SLOTS } = require("./evalConstants");
 const { round2, mean, popStdDev, zScore, avgZ, gradeFromAvgZ, rankWithTies } = require("./statMath");
+const { sameName } = require("./nameMatch");
 
 const db = () => admin.firestore();
 const num = (stats, key) => Number((stats && stats[key]) || 0);
@@ -133,7 +134,7 @@ const rankFor = (groupObs, group, statKey, sign, pokemonName) => {
     byPlayer.get(o.pokemonName).push(o);
   });
   const qualifiers = [...byPlayer.entries()].filter(([, obs]) => obs.length >= 3);
-  const playerEntry = qualifiers.find(([name]) => name === pokemonName);
+  const playerEntry = qualifiers.find(([name]) => sameName(name, pokemonName));
   if (!playerEntry) return null;
   const values = qualifiers.map(([, obs]) => avgStat(obs, group, statKey));
   const rankOf = rankWithTies(values, sign > 0);
@@ -158,8 +159,8 @@ const leagueLeadersFor = (groupObs, group, statKey, pokemonName) => {
   }));
   entries.sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity));
   const top5 = entries.slice(0, 5);
-  if (!top5.some((e) => e.pokemonName === pokemonName)) {
-    const playerEntry = entries.find((e) => e.pokemonName === pokemonName);
+  if (!top5.some((e) => sameName(e.pokemonName, pokemonName))) {
+    const playerEntry = entries.find((e) => sameName(e.pokemonName, pokemonName));
     if (playerEntry) top5.push(playerEntry);
   }
   return top5;
@@ -173,7 +174,7 @@ const leagueLeadersFor = (groupObs, group, statKey, pokemonName) => {
 // league-wide (a group he never played has no "append him as a 6th
 // entry" to do anyway).
 const computeLeagueScan = (observations, pokemonName) => {
-  const playerGroups = GROUPS.filter((group) => observations.some((o) => o.group === group && o.pokemonName === pokemonName));
+  const playerGroups = GROUPS.filter((group) => observations.some((o) => o.group === group && sameName(o.pokemonName, pokemonName)));
 
   const leagueBaselines = {};
   const leagueLeaders = {};
@@ -197,7 +198,7 @@ const computeLeagueScan = (observations, pokemonName) => {
     });
     leagueLeaders[group] = leaders;
 
-    const playerObs = groupObs.filter((o) => o.pokemonName === pokemonName);
+    const playerObs = groupObs.filter((o) => sameName(o.pokemonName, pokemonName));
     if (playerObs.length) {
       const starts = playerObs.length;
       const slots = [...new Set(playerObs.map((o) => o.slot))];

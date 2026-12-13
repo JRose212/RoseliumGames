@@ -3,6 +3,7 @@
 const { ALL_SLOTS, SLOTS } = require("./evalConstants");
 const { totalStatsObject } = require("./leagueScan");
 const { fetchPokemonDetails } = require("./pokedexCache");
+const { sameName } = require("./nameMatch");
 
 const buildRosterSection = async (teamDoc, observations) => {
   const slots = (teamDoc && teamDoc.slots) || {};
@@ -11,7 +12,7 @@ const buildRosterSection = async (teamDoc, observations) => {
 
   return filled.map(({ slot, entry }) => {
     const detail = details.get(entry.pokemonName) || {};
-    const playerObs = observations.filter((o) => o.pokemonName === entry.pokemonName);
+    const playerObs = observations.filter((o) => sameName(o.pokemonName, entry.pokemonName));
     const groupsStarted = [...new Set(playerObs.map((o) => o.group))];
     const seasonStats = {};
     groupsStarted.forEach((group) => {

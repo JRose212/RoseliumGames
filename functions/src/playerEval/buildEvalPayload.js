@@ -9,6 +9,7 @@ const { resolveTeamHistory, buildWeekForTimestamp } = require("./teamHistory");
 const { buildRosterSection } = require("./rosterSection");
 const { sentencesMentioning } = require("./gameNotes");
 const { fetchPokemonDetail } = require("./pokedexCache");
+const { sameName } = require("./nameMatch");
 const { EVAL_SEASON } = require("./evalConstants");
 
 const db = () => admin.firestore();
@@ -52,7 +53,7 @@ const buildGameLogEntry = async ({ week, uid, matchup, pokemonName, seasonData, 
   const box = seasonData.boxScoresByMatchupId.get(matchup.id);
   const mySide = box ? box[side] || [] : [];
   const oppSide = box ? box[side === "home" ? "away" : "home"] || [] : [];
-  const myEntry = mySide.find((e) => e && e.pokemonName === pokemonName);
+  const myEntry = mySide.find((e) => e && sameName(e.pokemonName, pokemonName));
 
   const opponentLineup = await Promise.all(
     oppSide
@@ -146,7 +147,7 @@ const buildEvalPayload = async ({ requestId, requestedAt, uid, slot }) => {
     if (playerOnTeamThisWeek) {
       const box = requestingTeamMatchup && seasonData.boxScoresByMatchupId.get(requestingTeamMatchup.id);
       const side = requestingTeamMatchup ? sideOf(requestingTeamMatchup, uid) : null;
-      const entry = box && side ? (box[side] || []).find((e) => e && e.pokemonName === pokemonName) : null;
+      const entry = box && side ? (box[side] || []).find((e) => e && sameName(e.pokemonName, pokemonName)) : null;
       playerSlotThisWeek = entry ? entry.slot : "BENCH1";
     }
     teamContextByWeek.push(buildTeamContextEntry({ week, uid, matchup: requestingTeamMatchup, playerOnTeam: playerSlotThisWeek }));
