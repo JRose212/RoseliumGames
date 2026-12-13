@@ -9,7 +9,7 @@
 const admin = require("firebase-admin");
 const { GROUP_OF_SLOT, GROUPS, KEY_STATS, EXTRA_DISPLAY_STAT_BY_GROUP, SLOTS } = require("./evalConstants");
 const { round2, mean, popStdDev, zScore, avgZ, gradeFromAvgZ, rankWithTies } = require("./statMath");
-const { sameName } = require("./nameMatch");
+const { sameName, slugify } = require("./nameMatch");
 
 const db = () => admin.firestore();
 const num = (stats, key) => Number((stats && stats[key]) || 0);
@@ -87,12 +87,18 @@ const perStartValue = (group, statKey, stats) => {
 // Season TOTAL for a stat across a set of observations. Kicker fgPct's
 // "total" is the totals-based ratio (made/attempted across all of them),
 // per the protocol's own player-level fgPct definition - not a sum of
-// per-start ratios.
+// per-start ratios. Kicker "long" is a record (the single longest make of
+// the season), not a cumulative stat - summing each game's long would
+// double/triple count the same distance, so it's the max per-game value
+// instead.
 const sumStat = (obsList, group, statKey) => {
   if (group === "K" && statKey === "fgPct") {
     const totalMade = obsList.reduce((a, o) => a + num(o.stats, "fgMade"), 0);
     const totalAtt = obsList.reduce((a, o) => a + num(o.stats, "fgAtt"), 0);
     return totalAtt > 0 ? totalMade / totalAtt : null;
+  }
+  if (group === "K" && statKey === "long") {
+    return obsList.length ? Math.max(...obsList.map((o) => num(o.stats, "long"))) : 0;
   }
   return obsList.reduce((a, o) => a + num(o.stats, statKey), 0);
 };
@@ -127,14 +133,19 @@ const totalStatsObject = (obsList, group) => {
 
 // Rank among players with >=3 starts in the group, by per-start value of
 // one stat. null if the player himself has <3 starts in the group.
+// Grouped by normalized (slugified) name, not the raw box-score string -
+// the same physical player can show up differently-cased across games
+// (see nameMatch.js), which would otherwise split him into two "players"
+// with <3 starts each instead of one with enough to qualify.
 const rankFor = (groupObs, group, statKey, sign, pokemonName) => {
   const byPlayer = new Map();
   groupObs.forEach((o) => {
-    if (!byPlayer.has(o.pokemonName)) byPlayer.set(o.pokemonName, []);
-    byPlayer.get(o.pokemonName).push(o);
+    const key = slugify(o.pokemonName);
+    if (!byPlayer.has(key)) byPlayer.set(key, []);
+    byPlayer.get(key).push(o);
   });
   const qualifiers = [...byPlayer.entries()].filter(([, obs]) => obs.length >= 3);
-  const playerEntry = qualifiers.find(([name]) => sameName(name, pokemonName));
+  const playerEntry = qualifiers.find(([key]) => key === slugify(pokemonName));
   if (!playerEntry) return null;
   const values = qualifiers.map(([, obs]) => avgStat(obs, group, statKey));
   const rankOf = rankWithTies(values, sign > 0);
@@ -143,11 +154,15 @@ const rankFor = (groupObs, group, statKey, sign, pokemonName) => {
 
 // Top 5 by season total for one stat in a group, plus the requested
 // player appended as a 6th entry if he's not already in the top 5.
+// Same normalized-key grouping as rankFor, so a player never appears
+// twice under different capitalizations.
 const leagueLeadersFor = (groupObs, group, statKey, pokemonName) => {
   const byPlayer = new Map();
   groupObs.forEach((o) => {
-    if (!byPlayer.has(o.pokemonName)) byPlayer.set(o.pokemonName, { pokemonName: o.pokemonName, teamName: o.teamName, obs: [] });
-    const rec = byPlayer.get(o.pokemonName);
+    const key = slugify(o.pokemonName);
+    if (!byPlayer.has(key)) byPlayer.set(key, { pokemonName: o.pokemonName, teamName: o.teamName, obs: [] });
+    const rec = byPlayer.get(key);
+    rec.pokemonName = o.pokemonName; // latest-seen display name wins, same rule as teamName below
     rec.teamName = o.teamName; // latest team wins, for a traded player
     rec.obs.push(o);
   });

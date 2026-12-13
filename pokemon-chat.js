@@ -402,7 +402,7 @@
   // across every device, not once per browser. It's marked seen as soon as
   // it's shown, so it never comes back. For a future announcement, change
   // the id and the text.
-  const ANNOUNCEMENT_ID = "exhibitionChallenges";
+  const ANNOUNCEMENT_ID = "playerEvalLaunch";
   let announcementCheckedFor = null;
 
   const showAnnouncement = (uid) => {
@@ -417,7 +417,7 @@
         userRef
           .set({ seenAnnouncements: { [ANNOUNCEMENT_ID]: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true })
           .catch(() => {});
-        if (document.body.dataset.page === "pokemon-challenges") return; // already here
+        if (document.body.dataset.page === "pokemon-myteam") return; // already here
 
         const modal = document.createElement("div");
         modal.className = "slot-picker-modal";
@@ -425,17 +425,17 @@
           <div class="card slot-picker-panel announcement-panel" role="dialog" aria-modal="true" aria-labelledby="announcement-title">
             <button type="button" class="poke-detail-close-btn" data-close aria-label="Close">✕</button>
             <p class="announcement-kicker">New in Fantasy Pokéball</p>
-            <h2 id="announcement-title">⚔️ Exhibition Challenges</h2>
-            <p>There's a new <strong>Challenges</strong> tab, right next to Coordinator. Challenge any team you've already played, or one you won't face this regular season, to a one-off exhibition game.</p>
+            <h2 id="announcement-title">🔍 Player Evaluations</h2>
+            <p>Scouting write-ups are now available right in your browser - no more waiting on a hand-typed report. Request one for any player on your roster from the <strong>My Team</strong> page.</p>
             <ul class="announcement-list">
-              <li>Pick an opponent and set your lineup from your current roster. Any Pokémon can play any slot, bench included.</li>
-              <li>They set their lineup blind and accept, or decline. Neither of you sees the other's lineup.</li>
-              <li>Challenges expire after 3 days, and you can have one out at a time.</li>
-              <li>No ties, no injuries, no training bonuses, and nothing counts toward your record or season stats. The league sees the final score; only the two of you see the box score and drive summary.</li>
+              <li>Every team has <strong>one evaluation</strong> left to use between now and the playoffs.</li>
+              <li>Pick a starter or a bench player - you'll get a full scouting breakdown: grades, stats vs. the league, and an ideal-slot recommendation.</li>
+              <li>Once you send a request, it can't be changed to a different Pokémon, so choose who you want scouted.</li>
+              <li>Evaluations close once the playoffs begin, so use yours before then.</li>
             </ul>
-            <p>Got a rematch you've been itching for? Go throw down the gauntlet.</p>
+            <p>Curious how your guy stacks up? Go request one.</p>
             <div class="challenge-modal-actions">
-              <a class="btn" href="pokemon-challenges.html">Try It Out</a>
+              <a class="btn" href="pokemon-myteam.html">Try It Out</a>
               <button type="button" class="btn btn-secondary" data-close>Maybe Later</button>
             </div>
           </div>`;
