@@ -722,9 +722,14 @@
     const status = evalRequest ? evalRequest.status : null;
 
     if (status === "pending" || status === "processing") {
-      evalAreaEl.innerHTML = `<p class="status">Evaluation in progress for <strong>${escapeHtml(
-        evalRequest.pokemonName
-      )}</strong> (${escapeHtml(evalRequest.slot)}) — check back soon.</p>`;
+      evalAreaEl.innerHTML = `
+        <p class="status">Evaluation in progress for <strong>${escapeHtml(
+          evalRequest.pokemonName
+        )}</strong> (${escapeHtml(evalRequest.slot)}) — check back soon.</p>
+        <button type="button" class="btn btn-secondary" id="eval-cancel-btn">Cancel Request</button>
+      `;
+      const cancelBtn = document.getElementById("eval-cancel-btn");
+      if (cancelBtn) cancelBtn.addEventListener("click", () => cancelEvalRequest(evalRequest.pokemonName, evalRequest.slot));
       return;
     }
 
@@ -778,6 +783,15 @@
     if (btn) btn.addEventListener("click", openEvalPickModal);
   };
 
+  async function cancelEvalRequest(pokemonName, slot) {
+    if (!window.confirm(`Cancel your evaluation request for ${pokemonName} (${slot})? You'll be free to request a different one.`)) return;
+    try {
+      await functionsClient.httpsCallable("cancelEvaluationRequest")({});
+    } catch (error) {
+      window.alert(`Unable to cancel: ${error.message}`);
+    }
+  }
+
   let evalPickSelection = null; // { slot, pokemonName } while the confirm sub-view is showing
 
   const openEvalPickModal = () => {
@@ -808,7 +822,7 @@
         evalPickIntroEl.hidden = true;
         evalPickGridEl.hidden = true;
         evalPickConfirmEl.hidden = false;
-        evalPickConfirmTextEl.textContent = `Request an evaluation for ${card.dataset.name} (${card.dataset.slot})? You get one evaluation for the rest of this season.`;
+        evalPickConfirmTextEl.textContent = `Are you sure? This uses your one evaluation for the rest of this season on ${card.dataset.name} (${card.dataset.slot}). It can't be changed to a different Pokémon once sent.`;
       });
     });
     evalPickModalEl.hidden = false;

@@ -63,4 +63,24 @@ const requestEvaluation = onCall(async (request) => {
   return { ok: true, requestId };
 });
 
-module.exports = { requestEvaluation };
+// Lets a manager call off their own request while there's still something
+// to call off - a "done" write-up is theirs to keep, no take-backs, but
+// "pending" (not picked up yet) or "processing" (picked up, not yet
+// posted) can still be withdrawn. Deletes the doc outright rather than
+// marking it failed, so EVAL_QUOTA_PER_SEASON is genuinely free again
+// (a cancelled request was never completed, so there's nothing to keep
+// around as history).
+const cancelEvaluationRequest = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const uid = request.auth.uid;
+  const requestRef = db().collection("evalRequests").doc(`${uid}_${EVAL_SEASON}`);
+  const snap = await requestRef.get();
+  if (!snap.exists) throw new HttpsError("not-found", "You don't have a pending evaluation request.");
+  if (snap.data().status === "done") {
+    throw new HttpsError("failed-precondition", "That evaluation is already finished - it can't be cancelled.");
+  }
+  await requestRef.delete();
+  return { ok: true };
+});
+
+module.exports = { requestEvaluation, cancelEvaluationRequest };
