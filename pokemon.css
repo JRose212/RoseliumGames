@@ -2898,3 +2898,20 @@ body[data-page^="pokemon-"] .jump-nav a.challenge-nav--glow {
   display: grid;
   gap: 0.35rem;
 }
+
+/* Player Evaluation (My Team) */
+
+.eval-icon {
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+  margin-right: 0.4rem;
+  image-rendering: pixelated;
+}
+
+.eval-icon--btn {
+  width: 22px;
+  height: 22px;
+  margin-right: 0.3rem;
+  margin-bottom: -4px;
+}

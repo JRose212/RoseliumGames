@@ -770,7 +770,9 @@
       <p>Get a scouting write-up on one of your own players. You get ${evalQuota} evaluation${
       evalQuota === 1 ? "" : "s"
     } this season.</p>
-      <button type="button" class="btn" id="eval-request-btn">Request Player Evaluation</button>
+      <button type="button" class="btn" id="eval-request-btn"><img class="eval-icon eval-icon--btn" src="${itemSpriteUrl(
+        "zoom-lens"
+      )}" alt="" />Request Player Evaluation</button>
     `;
     const btn = document.getElementById("eval-request-btn");
     if (btn) btn.addEventListener("click", openEvalPickModal);
