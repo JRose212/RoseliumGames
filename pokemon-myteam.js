@@ -737,10 +737,29 @@
       const result = evalRequest.result || {};
       const grades = Array.isArray(result.grades) ? result.grades : [];
       const idealSlot = result.idealSlot || {};
-      evalAreaEl.innerHTML = `
-        <p class="status">Evaluation ${evalQuota} of ${evalQuota} used — <strong>${escapeHtml(
+      const minimizeKey = `evalMinimized:${currentUser.uid}`;
+      const minimized = localStorage.getItem(minimizeKey) === "1";
+      const statusLine = `<p class="status">Evaluation ${evalQuota} of ${evalQuota} used — <strong>${escapeHtml(
         evalRequest.pokemonName
-      )}</strong> (${escapeHtml(evalRequest.slot)})</p>
+      )}</strong> (${escapeHtml(evalRequest.slot)})</p>`;
+
+      if (minimized) {
+        evalAreaEl.innerHTML = `
+          ${statusLine}
+          <button type="button" class="btn btn-secondary" id="eval-expand-btn">Show Evaluation</button>
+        `;
+        const expandBtn = document.getElementById("eval-expand-btn");
+        if (expandBtn)
+          expandBtn.addEventListener("click", () => {
+            localStorage.setItem(minimizeKey, "0");
+            renderEvalCard();
+          });
+        return;
+      }
+
+      evalAreaEl.innerHTML = `
+        ${statusLine}
+        <button type="button" class="btn btn-secondary" id="eval-minimize-btn">Minimize</button>
         ${(result.evaluation || "")
           .split(/\n+/)
           .filter((para) => para.trim())
@@ -755,6 +774,12 @@
             : ""
         }
       `;
+      const minimizeBtn = document.getElementById("eval-minimize-btn");
+      if (minimizeBtn)
+        minimizeBtn.addEventListener("click", () => {
+          localStorage.setItem(minimizeKey, "1");
+          renderEvalCard();
+        });
       return;
     }
 
