@@ -85,6 +85,10 @@
   const exportBoxScoresCardEl = document.getElementById("export-box-scores-card");
   const exportBoxScoresBtnEl = document.getElementById("export-box-scores-btn");
   const exportBoxScoresMessageEl = document.getElementById("export-box-scores-message");
+  const evalAdminCardEl = document.getElementById("eval-admin-card");
+  const evalAdminRefreshBtnEl = document.getElementById("eval-admin-refresh-btn");
+  const evalAdminListEl = document.getElementById("eval-admin-list");
+  const evalAdminMessageEl = document.getElementById("eval-admin-message");
   const resetTrainingCardEl = document.getElementById("reset-training-card");
   const trainingCutoffEl = document.getElementById("training-cutoff-date");
   const resetTrainingBtnEl = document.getElementById("reset-training-btn");
@@ -168,6 +172,7 @@
   let seasonState = null;
   let trainingLog = [];
   let boxScoresByMatchupId = new Map();
+  let evalAdminLoaded = false;
 
   const isRealAdmin = () =>
     Boolean(currentUser && config.adminUid && config.adminUid !== "YOUR_ADMIN_UID" && currentUser.uid === config.adminUid);
@@ -430,6 +435,73 @@
   }
 
   if (resetTrainingBtnEl) resetTrainingBtnEl.addEventListener("click", resetTraining);
+
+  // --- Player Evaluations admin panel (reset a manager's quota) ---
+
+  const evalStatusLabel = (status) =>
+    ({ pending: "Pending", processing: "Processing", done: "Done", failed: "Failed" }[status] || "Not used this season");
+
+  const renderEvalAdminList = (managers) => {
+    if (!evalAdminListEl) return;
+    if (!managers.length) {
+      evalAdminListEl.innerHTML = `<p class="status">No teams yet.</p>`;
+      return;
+    }
+    evalAdminListEl.innerHTML = managers
+      .map((m) => {
+        const hiddenBadge = m.hidden ? ` <span class="training-badge training-badge--hidden">HIDDEN</span>` : "";
+        const detail = m.pokemonName ? ` — ${escapeHtml(m.pokemonName)} (${escapeHtml(m.slot)})` : "";
+        const resetBtn = m.status
+          ? `<button type="button" class="btn btn-secondary eval-admin-reset-btn" data-uid="${escapeHtml(m.uid)}" data-team="${escapeHtml(m.teamName)}">Reset</button>`
+          : `<span class="status" style="margin:0;">—</span>`;
+        return `<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.5rem 0; border-bottom:1px solid var(--border); flex-wrap:wrap;">
+                  <span>${escapeHtml(m.teamName)}${hiddenBadge}</span>
+                  <span class="status" style="margin:0;">${evalStatusLabel(m.status)}${detail}</span>
+                  ${resetBtn}
+                </div>`;
+      })
+      .join("");
+    evalAdminListEl.querySelectorAll(".eval-admin-reset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => resetEvalForManager(btn.dataset.uid, btn.dataset.team));
+    });
+  };
+
+  async function loadEvalAdminList() {
+    if (evalAdminMessageEl) {
+      evalAdminMessageEl.hidden = false;
+      evalAdminMessageEl.className = "status";
+      evalAdminMessageEl.textContent = "Loading…";
+    }
+    try {
+      const result = await functionsClient.httpsCallable("adminListEvaluations")({});
+      renderEvalAdminList(result.data.managers);
+      if (evalAdminMessageEl) evalAdminMessageEl.hidden = true;
+    } catch (error) {
+      if (evalAdminMessageEl) {
+        evalAdminMessageEl.hidden = false;
+        evalAdminMessageEl.className = "status error";
+        evalAdminMessageEl.textContent = error.message;
+      }
+    }
+  }
+
+  async function resetEvalForManager(uid, teamName) {
+    if (!window.confirm(`Reset ${teamName}'s Player Evaluation? They'll be free to request a new one, even if their last one is already finished.`)) {
+      return;
+    }
+    try {
+      await functionsClient.httpsCallable("adminResetEvaluation")({ uid });
+      await loadEvalAdminList();
+    } catch (error) {
+      if (evalAdminMessageEl) {
+        evalAdminMessageEl.hidden = false;
+        evalAdminMessageEl.className = "status error";
+        evalAdminMessageEl.textContent = error.message;
+      }
+    }
+  }
+
+  if (evalAdminRefreshBtnEl) evalAdminRefreshBtnEl.addEventListener("click", loadEvalAdminList);
 
   // --- Swap two matchups' day/date (admin-only manual fix, e.g. a team
   // getting stuck in the Thursday slot too often from the round-robin
@@ -2052,6 +2124,7 @@
       generateCardEl.hidden = true;
       resetSeasonCardEl.hidden = true;
       exportBoxScoresCardEl.hidden = true;
+      if (evalAdminCardEl) evalAdminCardEl.hidden = true;
       resetTrainingCardEl.hidden = true;
       swapMatchupDaysCardEl.hidden = true;
       if (moveMatchupCardEl) moveMatchupCardEl.hidden = true;
@@ -2065,6 +2138,13 @@
 
     statusEl.hidden = true;
     exportBoxScoresCardEl.hidden = !isAdmin();
+    if (evalAdminCardEl) {
+      evalAdminCardEl.hidden = !isAdmin();
+      if (isAdmin() && !evalAdminLoaded) {
+        evalAdminLoaded = true;
+        loadEvalAdminList();
+      }
+    }
     resetTrainingCardEl.hidden = !isAdmin();
     swapMatchupDaysCardEl.hidden = !isAdmin();
     if (moveMatchupCardEl) moveMatchupCardEl.hidden = !isAdmin();
