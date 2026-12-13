@@ -4,6 +4,7 @@ const boxScoreValidator = require("../../shared/boxScoreValidator");
 const resultCore = require("../../shared/resultCore");
 const { generateSnapshotForMatchup } = require("../snapshotService");
 const { generateSnapshotForChallenge } = require("../exhibitionSnapshotService");
+const { registerEvalTools } = require("./evalTools");
 
 const db = () => admin.firestore();
 const EXHIBITION_PREFIX = "exh-";
@@ -417,6 +418,7 @@ const registerTools = (server) => {
   registerGetGameSnapshot(server);
   registerGetGameResult(server);
   registerPostResult(server);
+  registerEvalTools(server);
 };
 
 module.exports = { registerTools };

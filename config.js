@@ -16,6 +16,14 @@ window.siteConfig = {
     appId: "1:592103385042:web:96baa24c0c401bed9b0a0b",
   },
 
+  // Player Evaluation feature (My Team page). No multi-season concept
+  // exists in this league's data model, so this just buckets one
+  // evalRequests doc per manager per season (doc id "{uid}_{evalSeason}")
+  // and labels the quota shown in the UI. Mirrored by hand server-side in
+  // functions/src/playerEval/evalConstants.js - bump both next real season.
+  evalSeason: 2026,
+  evalQuotaPerSeason: 1,
+
   // One slot per roster position. Easy to edit if the league's position
   // list changes - nothing else in the app hardcodes these names.
   pokemonPositions: [

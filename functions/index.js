@@ -5,12 +5,14 @@ const { runSnapshotSweep } = require("./src/snapshotJob");
 const { snapshotNow, resnapshot } = require("./src/snapshotAdminActions");
 const { draftLegendaryCoaches } = require("./src/legendaryCoachDraft");
 const { buildApp } = require("./src/mcp/app");
+const { requestEvaluation } = require("./src/playerEval/requestEvaluation");
 
 admin.initializeApp();
 
 exports.snapshotNow = snapshotNow;
 exports.resnapshot = resnapshot;
 exports.draftLegendaryCoaches = draftLegendaryCoaches;
+exports.requestEvaluation = requestEvaluation;
 
 // The remote MCP server + its OAuth endpoints (Phase 6). The MCP
 // endpoint itself is https://<this function's URL>/mcp - that's the

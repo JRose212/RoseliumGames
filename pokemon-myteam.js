@@ -34,6 +34,17 @@
   const cheerPickGridEl = document.getElementById("cheer-pick-grid");
   const cheerPickStatusEl = document.getElementById("cheer-pick-status");
   const cheerPickRemoveAreaEl = document.getElementById("cheer-pick-remove-area");
+  const evalCardEl = document.getElementById("eval-card");
+  const evalAreaEl = document.getElementById("eval-area");
+  const evalPickModalEl = document.getElementById("eval-pick-modal");
+  const evalPickCloseBtnEl = document.getElementById("eval-pick-close-btn");
+  const evalPickIntroEl = document.getElementById("eval-pick-intro");
+  const evalPickGridEl = document.getElementById("eval-pick-grid");
+  const evalPickConfirmEl = document.getElementById("eval-pick-confirm");
+  const evalPickConfirmTextEl = document.getElementById("eval-pick-confirm-text");
+  const evalPickConfirmYesBtnEl = document.getElementById("eval-pick-confirm-yes-btn");
+  const evalPickConfirmNoBtnEl = document.getElementById("eval-pick-confirm-no-btn");
+  const evalPickStatusEl = document.getElementById("eval-pick-status");
 
   if (!rosterCardEl) return;
 
@@ -328,6 +339,7 @@
   firebase.initializeApp(config.firebaseConfig);
   const auth = firebase.auth();
   const db = firebase.firestore();
+  const functionsClient = firebase.functions();
   const groups = config.positionGroups || { offense: [], defense: [], specialTeams: [], bench: [] };
 
   let currentUser = null;
@@ -338,6 +350,7 @@
   let seasonState = null;
   let trainingLog = [];
   let pendingTrades = [];
+  let evalRequest = null;
 
   // --- Training ---
 
@@ -672,6 +685,163 @@
       cheerPickStatusEl.className = "status error";
       cheerPickStatusEl.textContent = error.message;
     }
+  }
+
+  // --- Player Evaluation ---
+
+  const evalQuota = config.evalQuotaPerSeason || 1;
+
+  const evalCutoffDate = () => {
+    const qf = matchups
+      .filter((m) => m.round === "quarterfinal" && m.date)
+      .sort((a, b) => a.date.toMillis() - b.date.toMillis())[0];
+    return qf ? qf.date : null;
+  };
+
+  const evalCutoffPassed = () => {
+    const cutoff = evalCutoffDate();
+    return Boolean(cutoff && Date.now() >= cutoff.toMillis());
+  };
+
+  const evalGradeLabel = (grade) =>
+    ({ above: "Above average", at: "At league average", below: "Below average", limited_sample: "Limited sample" }[grade] || grade);
+
+  const renderEvalGradeRow = (g) =>
+    `<li><strong>${escapeHtml(g.slot)}</strong> (${g.starts} start${g.starts === 1 ? "" : "s"}): ${escapeHtml(evalGradeLabel(g.grade))}${
+      g.summary ? ` — ${escapeHtml(g.summary)}` : ""
+    }</li>`;
+
+  const renderEvalCard = () => {
+    if (!evalCardEl) return;
+    if (!currentUser || !teamsByUid.get(currentUser.uid)) {
+      evalCardEl.hidden = true;
+      return;
+    }
+    evalCardEl.hidden = false;
+
+    const status = evalRequest ? evalRequest.status : null;
+
+    if (status === "pending" || status === "processing") {
+      evalAreaEl.innerHTML = `<p class="status">Evaluation in progress for <strong>${escapeHtml(
+        evalRequest.pokemonName
+      )}</strong> (${escapeHtml(evalRequest.slot)}) — check back soon.</p>`;
+      return;
+    }
+
+    if (status === "done") {
+      const result = evalRequest.result || {};
+      const grades = Array.isArray(result.grades) ? result.grades : [];
+      const idealSlot = result.idealSlot || {};
+      evalAreaEl.innerHTML = `
+        <p class="status">Evaluation ${evalQuota} of ${evalQuota} used — <strong>${escapeHtml(
+        evalRequest.pokemonName
+      )}</strong> (${escapeHtml(evalRequest.slot)})</p>
+        ${(result.evaluation || "")
+          .split(/\n+/)
+          .filter((para) => para.trim())
+          .map((para) => `<p>${escapeHtml(para)}</p>`)
+          .join("")}
+        ${grades.length ? `<ul class="eval-grades-list">${grades.map(renderEvalGradeRow).join("")}</ul>` : ""}
+        ${
+          idealSlot.slot
+            ? `<p><strong>Ideal slot:</strong> ${escapeHtml(idealSlot.slot)}${
+                idealSlot.alternate ? ` (alternate: ${escapeHtml(idealSlot.alternate)})` : ""
+              }${idealSlot.reasoning ? ` — ${escapeHtml(idealSlot.reasoning)}` : ""}</p>`
+            : ""
+        }
+      `;
+      return;
+    }
+
+    // No doc, or a failed one - a failed request doesn't count against quota.
+    if (evalCutoffPassed()) {
+      evalAreaEl.innerHTML = `<p class="status">Evaluations are closed for this season.</p>`;
+      return;
+    }
+
+    const failedNote =
+      status === "failed"
+        ? `<p class="status error">Your last request couldn't be completed${
+            evalRequest.failureReason ? `: ${escapeHtml(evalRequest.failureReason)}` : "."
+          } Try again below.</p>`
+        : "";
+    evalAreaEl.innerHTML = `
+      ${failedNote}
+      <p>Get a scouting write-up on one of your own players. You get ${evalQuota} evaluation${
+      evalQuota === 1 ? "" : "s"
+    } this season.</p>
+      <button type="button" class="btn" id="eval-request-btn">Request Player Evaluation</button>
+    `;
+    const btn = document.getElementById("eval-request-btn");
+    if (btn) btn.addEventListener("click", openEvalPickModal);
+  };
+
+  let evalPickSelection = null; // { slot, pokemonName } while the confirm sub-view is showing
+
+  const openEvalPickModal = () => {
+    if (!evalPickModalEl || !currentUser) return;
+    const myTeam = teamsByUid.get(currentUser.uid);
+    if (!myTeam) return;
+    evalPickSelection = null;
+    evalPickConfirmEl.hidden = true;
+    evalPickStatusEl.hidden = true;
+    evalPickIntroEl.hidden = false;
+    evalPickGridEl.hidden = false;
+
+    const slots = myTeam.slots || {};
+    const positions = config.pokemonPositions || [];
+    const filled = positions.filter((p) => slots[p] && slots[p].pokemonName);
+    evalPickGridEl.innerHTML = filled
+      .map(
+        (p) =>
+          `<div class="cheer-pick-card" data-slot="${escapeHtml(p)}" data-name="${escapeHtml(slots[p].pokemonName)}">
+            <img src="${smallSpriteUrl(slots[p].pokemonId)}" alt="${escapeHtml(slots[p].pokemonName)}" loading="lazy" />
+            <span>${escapeHtml(slots[p].pokemonName)} <em>(${escapeHtml(p)})</em></span>
+          </div>`
+      )
+      .join("");
+    evalPickGridEl.querySelectorAll(".cheer-pick-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        evalPickSelection = { slot: card.dataset.slot, pokemonName: card.dataset.name };
+        evalPickIntroEl.hidden = true;
+        evalPickGridEl.hidden = true;
+        evalPickConfirmEl.hidden = false;
+        evalPickConfirmTextEl.textContent = `Request an evaluation for ${card.dataset.name} (${card.dataset.slot})? You get one evaluation for the rest of this season.`;
+      });
+    });
+    evalPickModalEl.hidden = false;
+  };
+
+  const closeEvalPickModal = () => {
+    evalPickModalEl.hidden = true;
+    evalPickSelection = null;
+  };
+  if (evalPickCloseBtnEl) evalPickCloseBtnEl.addEventListener("click", closeEvalPickModal);
+  if (evalPickConfirmNoBtnEl) {
+    evalPickConfirmNoBtnEl.addEventListener("click", () => {
+      evalPickSelection = null;
+      evalPickConfirmEl.hidden = true;
+      evalPickIntroEl.hidden = false;
+      evalPickGridEl.hidden = false;
+    });
+  }
+  if (evalPickConfirmYesBtnEl) {
+    evalPickConfirmYesBtnEl.addEventListener("click", async () => {
+      if (!evalPickSelection) return;
+      evalPickConfirmYesBtnEl.disabled = true;
+      evalPickStatusEl.hidden = false;
+      evalPickStatusEl.className = "status";
+      evalPickStatusEl.textContent = "Requesting evaluation…";
+      try {
+        await functionsClient.httpsCallable("requestEvaluation")({ slot: evalPickSelection.slot });
+        closeEvalPickModal();
+      } catch (error) {
+        evalPickStatusEl.className = "status error";
+        evalPickStatusEl.textContent = error.message;
+      } finally {
+        evalPickConfirmYesBtnEl.disabled = false;
+      }
+    });
   }
 
   // --- My roster: draggable, square, large-sprite slots ---
@@ -1147,6 +1317,7 @@
     renderNextMatchup();
     renderTraining();
     renderTrades();
+    renderEvalCard();
   };
 
   // --- Live listeners ---
@@ -1157,13 +1328,21 @@
   let unsubscribeSeason = null;
   let unsubscribeTrainingLog = null;
   let unsubscribeTrades = null;
+  let unsubscribeEvalRequest = null;
 
   const subscribe = () => {
-    [unsubscribeTeams, unsubscribeMatchups, unsubscribeSeason, unsubscribeTodayLog, unsubscribeTrainingLog, unsubscribeTrades].forEach(
-      (unsubscribe) => unsubscribe && unsubscribe()
-    );
-    unsubscribeTeams = unsubscribeMatchups = unsubscribeSeason = unsubscribeTodayLog = unsubscribeTrainingLog = unsubscribeTrades = null;
+    [
+      unsubscribeTeams,
+      unsubscribeMatchups,
+      unsubscribeSeason,
+      unsubscribeTodayLog,
+      unsubscribeTrainingLog,
+      unsubscribeTrades,
+      unsubscribeEvalRequest,
+    ].forEach((unsubscribe) => unsubscribe && unsubscribe());
+    unsubscribeTeams = unsubscribeMatchups = unsubscribeSeason = unsubscribeTodayLog = unsubscribeTrainingLog = unsubscribeTrades = unsubscribeEvalRequest = null;
     todayLog = null;
+    evalRequest = null;
 
     if (!currentUser) {
       statusEl.hidden = false;
@@ -1173,8 +1352,20 @@
       matchupCardEl.hidden = true;
       trainingCardEl.hidden = true;
       tradesCardEl.hidden = true;
+      if (evalCardEl) evalCardEl.hidden = true;
       return;
     }
+
+    unsubscribeEvalRequest = db
+      .collection("evalRequests")
+      .doc(`${currentUser.uid}_${config.evalSeason}`)
+      .onSnapshot(
+        (doc) => {
+          evalRequest = doc.exists ? doc.data() : null;
+          renderAll();
+        },
+        () => {}
+      );
 
     unsubscribeTodayLog = db
       .collection("trainingLog")

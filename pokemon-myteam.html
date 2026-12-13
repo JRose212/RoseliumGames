@@ -16,6 +16,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
     <script src="pokemon-myteam.js" defer></script>
     <script src="pokemon-admin-toggle.js" defer></script>
     <script src="pokemon-chat.js" defer></script>
@@ -112,6 +113,11 @@
         </div>
       </section>
 
+      <section class="card" id="eval-card" hidden>
+        <h2>Player Evaluation</h2>
+        <div id="eval-area"></div>
+      </section>
+
       <section class="card" id="myteam-matchup-card" hidden>
         <h2>Next Matchup</h2>
         <p class="status" id="myteam-matchup-meta"></p>
@@ -164,6 +170,23 @@
         <div id="cheer-pick-remove-area"></div>
         <div class="cheer-pick-grid" id="cheer-pick-grid"></div>
         <p class="status" id="cheer-pick-status" hidden></p>
+      </div>
+    </div>
+
+    <div class="slot-picker-modal" id="eval-pick-modal" hidden>
+      <div class="card slot-picker-panel">
+        <button type="button" class="poke-detail-close-btn" id="eval-pick-close-btn" aria-label="Close">✕</button>
+        <h2>Request a Player Evaluation</h2>
+        <p id="eval-pick-intro">Pick a Pokémon from your roster to get a scouting write-up.</p>
+        <div class="cheer-pick-grid" id="eval-pick-grid"></div>
+        <div id="eval-pick-confirm" hidden>
+          <p id="eval-pick-confirm-text"></p>
+          <div style="display:flex; gap:0.5rem; margin-top: 1rem; justify-content: center;">
+            <button type="button" class="btn" id="eval-pick-confirm-yes-btn">Request Evaluation</button>
+            <button type="button" class="btn btn-secondary" id="eval-pick-confirm-no-btn">Back</button>
+          </div>
+        </div>
+        <p class="status" id="eval-pick-status" hidden></p>
       </div>
     </div>
 

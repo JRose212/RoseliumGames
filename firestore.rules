@@ -375,5 +375,15 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isAdmin();
     }
+
+    // Player Evaluation requests (pokemon-myteam.js). Written only by the
+    // requestEvaluation callable and the eval connector's MCP tools, both
+    // Admin SDK (bypasses these rules) - no client write path at all,
+    // including the admin, by design (the admin never sees evals, same as
+    // managers never see each other's).
+    match /evalRequests/{requestId} {
+      allow read: if isSignedIn() && request.auth.uid == resource.data.managerId;
+      allow write: if false;
+    }
   }
 }
