@@ -1,7 +1,6 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 const { ALL_SLOTS, EVAL_SEASON, EVAL_QUOTA_PER_SEASON } = require("./evalConstants");
-const { buildEvalPayload } = require("./buildEvalPayload");
 
 const db = () => admin.firestore();
 
@@ -46,17 +45,16 @@ const requestEvaluation = onCall(async (request) => {
     }
   }
 
-  const requestedAt = new Date().toISOString();
-  const payload = await buildEvalPayload({ requestId, requestedAt, uid, slot });
-
+  // Identity only - the eval connector builds every stat and bit of
+  // context itself from the posted box scores, so nothing is computed here.
   await requestRef.set({
     managerId: uid,
     teamId: uid,
-    season: EVAL_SEASON,
+    teamName: team.teamName || null,
     pokemonName: playerEntry.pokemonName,
     slot,
+    season: EVAL_SEASON,
     status: "pending",
-    payload,
     requestedAt: admin.firestore.Timestamp.now(),
   });
 
