@@ -122,15 +122,19 @@
   text-underline-offset: 0.3em;
 }
 
-/* A few emoji drifting down behind the content. */
+/* A few emoji drifting down over the content. Pages use a solid dark
+   background on .card/.page-intro/etc (pokemon.css), so a negative
+   z-index here would hide entirely behind them with nothing showing -
+   pointer-events: none keeps it from blocking clicks either way, so a
+   positive z-index (above normal content, below the chat sidebar/mobile
+   nav at 50+ and modals at 55-60) is what actually makes this visible
+   drifting across the whole page, over every card and box. */
 .holiday-drift {
   position: fixed;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  /* Behind all page content (cards cover it; it shows in the gaps), so
-     the existing stacking of the header, chat and modals is untouched. */
-  z-index: -1;
+  z-index: 20;
 }
 
 .holiday-drift-piece {
@@ -155,15 +159,16 @@
   }
 }
 
-/* Extra dense snow layer, Christmas only - sits further back than the
-   drifting emoji layer, falls straighter and slower, lots of small
+/* Extra dense snow layer, Christmas only - sits just behind the
+   drifting emoji layer (still above page content, same reasoning as
+   .holiday-drift above), falls straighter and slower, lots of small
    flakes for a snowier feel than the emoji alone gives. */
 .holiday-snow {
   position: fixed;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: -2;
+  z-index: 19;
 }
 
 .holiday-snow-piece {
