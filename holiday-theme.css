@@ -43,6 +43,77 @@
   animation: holiday-bob 2.8s ease-in-out infinite;
 }
 
+/* Christmas-only: a draped string-lights strip right under the greeting
+   banner. A thin wire line with bulbs at staggered heights (via
+   nth-child) to read as a drape rather than a straight row, each bulb
+   glowing and twinkling on its own offset. */
+.holiday-lights {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 1.1rem;
+  padding: 0.6rem 1rem 0.9rem;
+  overflow: hidden;
+}
+
+.holiday-lights::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0.55rem;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.holiday-light-bulb {
+  position: relative;
+  top: 0.4rem;
+  width: 0.55rem;
+  height: 0.75rem;
+  border-radius: 50% 50% 45% 45%;
+  background: var(--bulb-color);
+  box-shadow: 0 0 6px 2px var(--bulb-color);
+  animation: holiday-twinkle 2.4s ease-in-out infinite;
+}
+
+.holiday-light-bulb:nth-child(odd) {
+  top: 0.65rem;
+}
+
+.holiday-light-bulb:nth-child(3n) {
+  top: 0.9rem;
+}
+
+@keyframes holiday-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 0.55;
+    filter: brightness(1.4);
+  }
+}
+
+/* Christmas-only: a garland strip (pine texture + berries) right under
+   the lights. Pure repeating-background, no per-piece markup needed. */
+.holiday-garland {
+  height: 14px;
+  background: radial-gradient(circle at 10px 7px, #c8102e 3px, transparent 3.5px),
+    radial-gradient(circle at 34px 7px, #c8102e 3px, transparent 3.5px),
+    repeating-linear-gradient(100deg, #1e7b3c 0 10px, #176330 10px 20px);
+  background-size:
+    48px 14px,
+    48px 14px,
+    auto;
+  background-repeat: repeat-x;
+  opacity: 0.92;
+}
+
 /* Section headings pick up a faint holiday underline. */
 [data-holiday] .page-intro h1 {
   text-decoration: underline;
@@ -84,6 +155,40 @@
   }
 }
 
+/* Extra dense snow layer, Christmas only - sits further back than the
+   drifting emoji layer, falls straighter and slower, lots of small
+   flakes for a snowier feel than the emoji alone gives. */
+.holiday-snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -2;
+}
+
+.holiday-snow-piece {
+  position: absolute;
+  top: -2rem;
+  color: #fff;
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+  animation-name: holiday-snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes holiday-snow-fall {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0.8rem, 55vh, 0);
+  }
+  100% {
+    transform: translate3d(-0.6rem, 110vh, 0);
+  }
+}
+
 @keyframes holiday-bob {
   0%,
   100% {
@@ -95,10 +200,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .holiday-drift {
+  .holiday-drift,
+  .holiday-snow {
     display: none;
   }
-  .holiday-badge-mark {
+  .holiday-badge-mark,
+  .holiday-light-bulb {
     animation: none;
   }
 }

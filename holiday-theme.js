@@ -127,6 +127,26 @@
       text.textContent = `${h.emoji[0]} ${h.greeting} ${h.emoji[0]}`;
       banner.appendChild(text);
       stickyTop.insertAdjacentElement("afterend", banner);
+
+      // Christmas gets a string-lights strip and a garland strip
+      // stacked right under the greeting banner.
+      if (h.key === "christmas") {
+        const bulbColors = ["#ff4d4d", "#4dff88", "#4da6ff", "#ffd24d"];
+        const lights = make("div", "holiday-lights");
+        lights.setAttribute("aria-hidden", "true");
+        for (let i = 0; i < 24; i++) {
+          const bulb = document.createElement("span");
+          bulb.className = "holiday-light-bulb";
+          bulb.style.setProperty("--bulb-color", bulbColors[i % bulbColors.length]);
+          bulb.style.animationDelay = `${(i * 0.18) % 2.4}s`;
+          lights.appendChild(bulb);
+        }
+        banner.insertAdjacentElement("afterend", lights);
+
+        const garland = make("div", "holiday-garland");
+        garland.setAttribute("aria-hidden", "true");
+        lights.insertAdjacentElement("afterend", garland);
+      }
     }
 
     const badge = document.querySelector(".pokemon-nav-badge");
@@ -149,6 +169,27 @@
       layer.appendChild(piece);
     }
     document.body.appendChild(layer);
+
+    // Christmas gets an extra, denser snow layer on top of its normal
+    // drifting emoji - plain small flakes falling straight-ish down, a
+    // lot more of them than the emoji layer, for a snowier feel.
+    if (h.key === "christmas") {
+      const snow = make("div", "holiday-snow");
+      snow.setAttribute("aria-hidden", "true");
+      const flakes = ["❄", "❅", "❆"];
+      for (let i = 0; i < 45; i++) {
+        const flake = document.createElement("span");
+        flake.className = "holiday-snow-piece";
+        flake.textContent = flakes[i % flakes.length];
+        flake.style.left = `${(i * 3.7 + (i % 5) * 1.9) % 100}%`;
+        flake.style.animationDelay = `${-(i * 0.9) % 18}s`;
+        flake.style.animationDuration = `${9 + (i % 7) * 1.4}s`;
+        flake.style.fontSize = `${0.5 + (i % 5) * 0.18}rem`;
+        flake.style.opacity = `${0.25 + (i % 4) * 0.12}`;
+        snow.appendChild(flake);
+      }
+      document.body.appendChild(snow);
+    }
   };
 
   const apply = () => {
