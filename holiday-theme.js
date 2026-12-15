@@ -69,11 +69,25 @@
     }) || null;
   };
 
+  // One-off: Christmas theme runs the whole stretch from Dec 15 through
+  // Dec 25 2026 (not just the single calendar day the "christmas" entry
+  // above normally matches), but only for Pokeball and Powderpuff - Big
+  // Woof keeps the normal single-day-only behavior. Scoped to this one
+  // year on purpose (not a standing rule for every December), and to
+  // just those two leagues by URL path, since all three share this file.
+  const CHRISTMAS_SEASON_START = new Date(2026, 11, 15, 0, 0, 0);
+  const CHRISTMAS_SEASON_END = new Date(2026, 11, 26, 0, 0, 0); // exclusive - through end of Dec 25
+  const inChristmasSeasonLeague = () => !window.location.pathname.includes("/big-woof-league/");
+
   const override = new URLSearchParams(window.location.search).get("holiday");
   const pickHoliday = () => {
     if (override === "none") return null;
     if (override) return holidays.find((h) => h.key === override) || null;
-    return holidayFor(new Date());
+    const now = new Date();
+    if (now >= CHRISTMAS_SEASON_START && now < CHRISTMAS_SEASON_END && inChristmasSeasonLeague()) {
+      return holidays.find((h) => h.key === "christmas") || null;
+    }
+    return holidayFor(now);
   };
 
   const root = document.documentElement;
