@@ -170,14 +170,14 @@
     }
     document.body.appendChild(layer);
 
-    // Christmas gets an extra, denser snow layer on top of its normal
-    // drifting emoji - plain small flakes falling straight-ish down, a
-    // lot more of them than the emoji layer, for a snowier feel.
+    // Christmas gets an extra snow layer on top of its normal drifting
+    // emoji - plain small flakes falling straight-ish down, for a
+    // snowier feel without overwhelming the page.
     if (h.key === "christmas") {
       const snow = make("div", "holiday-snow");
       snow.setAttribute("aria-hidden", "true");
       const flakes = ["❄", "❅", "❆"];
-      for (let i = 0; i < 45; i++) {
+      for (let i = 0; i < 22; i++) {
         const flake = document.createElement("span");
         flake.className = "holiday-snow-piece";
         flake.textContent = flakes[i % flakes.length];

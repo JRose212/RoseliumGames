@@ -122,6 +122,46 @@
   text-underline-offset: 0.3em;
 }
 
+/* Christmas only - a little drift of snow sitting along the bottom inside
+   edge of every card/box and menu section (.jump-nav is a .card already,
+   so this covers menus too). Inset from the sides and rounded to stay
+   clear of the box's own rounded corners, so no overflow:hidden is needed
+   on the box itself (which could otherwise clip dropdowns/tooltips). */
+[data-holiday="christmas"] .hero,
+[data-holiday="christmas"] .card,
+[data-holiday="christmas"] .page-intro,
+[data-holiday="christmas"] .table-wrap,
+[data-holiday="christmas"] .calendar-frame,
+[data-holiday="christmas"] .game-card,
+[data-holiday="christmas"] .selector-card,
+[data-holiday="christmas"] .roster-set,
+[data-holiday="christmas"] .next-event-card {
+  position: relative;
+}
+
+[data-holiday="christmas"] .hero::after,
+[data-holiday="christmas"] .card::after,
+[data-holiday="christmas"] .page-intro::after,
+[data-holiday="christmas"] .table-wrap::after,
+[data-holiday="christmas"] .calendar-frame::after,
+[data-holiday="christmas"] .game-card::after,
+[data-holiday="christmas"] .selector-card::after,
+[data-holiday="christmas"] .roster-set::after,
+[data-holiday="christmas"] .next-event-card::after {
+  content: "";
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 0;
+  height: 12px;
+  pointer-events: none;
+  background: radial-gradient(circle at 12% 100%, #f5f8ff 0 6px, transparent 6px) 0 100% / 36px 100% repeat-x,
+    radial-gradient(circle at 62% 100%, #f5f8ff 0 8px, transparent 8px) 18px 100% / 36px 100% repeat-x,
+    linear-gradient(#f5f8ff, #f5f8ff) bottom / 100% 4px no-repeat;
+  opacity: 0.85;
+  border-radius: 0 0 10px 10px;
+}
+
 /* A few emoji drifting down over the content. Pages use a solid dark
    background on .card/.page-intro/etc (pokemon.css), so a negative
    z-index here would hide entirely behind them with nothing showing -
