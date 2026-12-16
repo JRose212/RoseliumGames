@@ -162,6 +162,30 @@
   border-radius: 0 0 10px 10px;
 }
 
+/* Christmas only - the coordinator field turns into a snowy field: white
+   and light grey-blue stripes at the same 24px spacing Powderpuff uses for
+   its mint field. Powderpuff keeps its own mint field. The default yellow
+   divider and the muted empty-slot text would vanish on a light field, so
+   they get darker cool tones here. Position labels already sit on their
+   own dark pill, so they still read without changes. */
+[data-holiday="christmas"] body:not(.powderpuff) .coord-field {
+  border-color: #c9d4e0;
+  background: repeating-linear-gradient(0deg, #f7f9fc 0 24px, #e6ecf3 24px 48px);
+}
+
+[data-holiday="christmas"] body:not(.powderpuff) .coord-los-divider {
+  background: repeating-linear-gradient(90deg, #8fa3b8 0 8px, transparent 8px 14px);
+}
+
+[data-holiday="christmas"] body:not(.powderpuff) .coord-field .coord-box--empty {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: #9fb0c3;
+}
+
+[data-holiday="christmas"] body:not(.powderpuff) .coord-field .coord-box-empty-label {
+  color: #5b6b7d;
+}
+
 /* A few emoji drifting down over the content. Pages use a solid dark
    background on .card/.page-intro/etc (pokemon.css), so a negative
    z-index here would hide entirely behind them with nothing showing -
