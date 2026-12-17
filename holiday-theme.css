@@ -217,6 +217,37 @@
   will-change: transform;
 }
 
+/* Same gradient trick as .pokemon-nav-badge-icon, sized to the drift
+   piece's own font-size (em-based) so it blends in with the emoji. */
+.holiday-drift-pokeball {
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: 1px solid #1a0f0f;
+  background: linear-gradient(
+    to bottom,
+    #ee1515 0%,
+    #ee1515 46%,
+    #1a0f0f 46%,
+    #1a0f0f 54%,
+    #fff 54%,
+    #fff 100%
+  );
+}
+
+.holiday-drift-pokeball::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.3em;
+  height: 0.3em;
+  background: #fff;
+  border: 1px solid #1a0f0f;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
 @keyframes holiday-fall {
   0% {
     transform: translate3d(0, 0, 0) rotate(0deg);

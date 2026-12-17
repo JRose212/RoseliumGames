@@ -159,9 +159,12 @@
     const layer = make("div", "holiday-drift");
     layer.setAttribute("aria-hidden", "true");
     for (let i = 0; i < 14; i++) {
+      // Christmas: every 5th piece (~20%) is a little Pokeball instead of
+      // an emoji - a nod to the league theme mixed into the snow.
+      const isPokeball = h.key === "christmas" && i % 5 === 0;
       const piece = document.createElement("span");
-      piece.className = "holiday-drift-piece";
-      piece.textContent = h.emoji[i % h.emoji.length];
+      piece.className = isPokeball ? "holiday-drift-piece holiday-drift-pokeball" : "holiday-drift-piece";
+      if (!isPokeball) piece.textContent = h.emoji[i % h.emoji.length];
       piece.style.left = `${(i * 7.1 + (i % 3) * 2.3) % 100}%`;
       piece.style.animationDelay = `${-(i * 1.7) % 22}s`;
       piece.style.animationDuration = `${16 + (i % 5) * 2.5}s`;
