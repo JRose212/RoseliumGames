@@ -1131,6 +1131,30 @@ body.powderpuff[data-page] .coord-opponent-picker select option {
   color: var(--pp-plum);
 }
 
+body.powderpuff[data-page] .coord-lineups {
+  border-top-style: dashed;
+}
+
+body.powderpuff[data-page] .coord-lineups-form input {
+  border-radius: 999px;
+  padding-left: 1.1rem;
+}
+
+body.powderpuff[data-page] .coord-lineup-item {
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--pp-shadow);
+}
+
+body.powderpuff[data-page] .coord-lineup-name {
+  color: var(--pp-pink-deep);
+  font-family: "Fredoka", "Nunito", sans-serif;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+}
+
 /* --- Chat --- */
 
 body.powderpuff[data-page] .chat-sidebar {

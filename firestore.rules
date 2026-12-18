@@ -385,5 +385,19 @@ service cloud.firestore {
       allow read: if isSignedIn() && request.auth.uid == resource.data.managerId;
       allow write: if false;
     }
+
+    // Each manager's saved lineups (Coordinator page; the main league's
+    // Challenges page also reads them to prefill a challenge lineup). One
+    // doc per manager: lineups is a map of id -> { name, slots, savedAt },
+    // where slots only records which Pokemon sits where. Private to its
+    // owner - opponents never see what you've saved, matching how
+    // challengeLineups are kept from the other side.
+    match /savedLineups/{uid} {
+      allow read, delete: if isSignedIn() && request.auth.uid == uid;
+      allow create, update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(["lineups", "updatedAt"])
+        && request.resource.data.lineups is map
+        && request.resource.data.lineups.size() <= 20;
+    }
   }
 }

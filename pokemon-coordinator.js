@@ -20,6 +20,11 @@
   const saveBtnEl = document.getElementById("coord-save-btn");
   const resetBtnEl = document.getElementById("coord-reset-btn");
   const actionsStatusEl = document.getElementById("coord-actions-status");
+  const lineupFormEl = document.getElementById("coord-lineup-form");
+  const lineupNameEl = document.getElementById("coord-lineup-name");
+  const lineupSaveBtnEl = document.getElementById("coord-lineup-save-btn");
+  const lineupsStatusEl = document.getElementById("coord-lineups-status");
+  const lineupsListEl = document.getElementById("coord-lineups-list");
   const detailModalEl = document.getElementById("coord-detail-modal");
   const detailCloseBtnEl = document.getElementById("coord-detail-close-btn");
   const detailSpriteEl = document.getElementById("coord-detail-sprite");
@@ -165,6 +170,13 @@
   let chosenOpponentUid = null;
   let defaultOpponentUid = null;
   let opponentOptionsKey = "";
+
+  // Saved Lineups: named snapshots of where each Pokémon sits, kept in
+  // savedLineups/{uid} (private to you - see firestore.rules). The
+  // Challenges page reads the same doc to prefill a challenge lineup.
+  const MAX_SAVED_LINEUPS = 20;
+  const MAX_LINEUP_NAME = 40;
+  let savedLineups = []; // [{ id, name, slots, savedAt }], sorted by name
 
   // draftSlots is the sandbox's working copy of the whole slots map (all
   // 26 positions) - a cross-unit swap (e.g. testing a defender at WR)
@@ -422,6 +434,8 @@
     });
     applyBoxBorders(poolEl);
 
+    renderLineups();
+
     const dirty = isDirty();
     saveBtnEl.disabled = !dirty;
     resetBtnEl.disabled = !dirty;
@@ -471,6 +485,164 @@
     const uid = opponentSelectEl.value;
     chosenOpponentUid = uid && uid !== defaultOpponentUid ? uid : null;
     render();
+  });
+
+  // --- Saved Lineups ---
+
+  // Lays a saved lineup over the roster you have right now: every Pokémon
+  // still on it goes back to the slot it was saved in, ones you've lost
+  // since leave that slot open, and ones you've picked up since fill the
+  // open slots (bench first). The current slot objects are reused as-is,
+  // so flags like "traded" ride along with their Pokémon.
+  const applySavedLineup = (lineup, currentSlots) => {
+    const roster = new Map();
+    allPositions.forEach((p) => {
+      const pick = currentSlots[p];
+      if (pick && pick.pokemonId && !roster.has(Number(pick.pokemonId))) roster.set(Number(pick.pokemonId), pick);
+    });
+    const next = {};
+    const placed = new Set();
+    let missing = 0;
+    allPositions.forEach((p) => {
+      const saved = lineup.slots && lineup.slots[p];
+      if (!saved || !saved.pokemonId) return;
+      const id = Number(saved.pokemonId);
+      if (!roster.has(id)) {
+        missing += 1;
+      } else if (!placed.has(id)) {
+        next[p] = cloneSlots(roster.get(id));
+        placed.add(id);
+      }
+    });
+    const leftovers = [...roster.entries()].filter(([id]) => !placed.has(id)).map(([, pick]) => pick);
+    const open = allPositions.filter((p) => !next[p]);
+    const openOrdered = [...open.filter((p) => p.startsWith("BENCH")), ...open.filter((p) => !p.startsWith("BENCH"))];
+    leftovers.forEach((pick, i) => {
+      if (openOrdered[i]) next[openOrdered[i]] = cloneSlots(pick);
+    });
+    allPositions.forEach((p) => {
+      if (!next[p]) next[p] = null;
+    });
+    return { slots: next, missing, added: leftovers.length };
+  };
+
+  const formatSavedAt = (ts) => {
+    const ms = ts && ts.toMillis ? ts.toMillis() : 0;
+    return ms ? new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "just now";
+  };
+
+  const setLineupsStatus = (text, isError) => {
+    lineupsStatusEl.textContent = text || "";
+    lineupsStatusEl.classList.toggle("coord-lineups-status--error", Boolean(isError));
+  };
+
+  const renderLineups = () => {
+    if (!lineupsListEl) return;
+    lineupSaveBtnEl.disabled = !draftSlots;
+    if (!savedLineups.length) {
+      lineupsListEl.innerHTML = `<li class="coord-lineups-empty">No saved lineups yet.</li>`;
+      return;
+    }
+    lineupsListEl.innerHTML = savedLineups
+      .map((l) => {
+        const count = Object.keys(l.slots || {}).length;
+        return `<li class="coord-lineup-item">
+                  <div class="coord-lineup-info">
+                    <span class="coord-lineup-name">${escapeHtml(l.name)}</span>
+                    <span class="coord-lineup-meta">${count} Pokémon · saved ${escapeHtml(formatSavedAt(l.savedAt))}</span>
+                  </div>
+                  <div class="coord-lineup-buttons">
+                    <button type="button" class="btn" data-lineup-load="${escapeHtml(l.id)}">Load</button>
+                    <button type="button" class="btn btn-secondary" data-lineup-delete="${escapeHtml(l.id)}">Delete</button>
+                  </div>
+                </li>`;
+      })
+      .join("");
+    lineupsListEl.querySelectorAll("[data-lineup-load]").forEach((btn) =>
+      btn.addEventListener("click", () => loadLineup(btn.dataset.lineupLoad))
+    );
+    lineupsListEl.querySelectorAll("[data-lineup-delete]").forEach((btn) =>
+      btn.addEventListener("click", () => deleteLineup(btn.dataset.lineupDelete))
+    );
+  };
+
+  const lineupsDocRef = () => db.collection("savedLineups").doc(currentUser.uid);
+
+  const loadLineup = (id) => {
+    const lineup = savedLineups.find((l) => l.id === id);
+    if (!lineup || !draftSlots) return;
+    if (isDirty() && !window.confirm(`Load "${lineup.name}"? Your unsaved test changes will be replaced.`)) return;
+    const { slots, missing, added } = applySavedLineup(lineup, draftSlots);
+    draftSlots = slots;
+    selected = null;
+    render();
+    const notes = [];
+    if (missing) notes.push(`${missing} Pokémon no longer on your roster left open`);
+    if (added) notes.push(`${added} newer Pokémon placed in open slots`);
+    setLineupsStatus(
+      `Loaded "${lineup.name}"${notes.length ? ` (${notes.join("; ")})` : ""}. Hit Save to Roster to make it your real roster.`
+    );
+  };
+
+  const deleteLineup = async (id) => {
+    const lineup = savedLineups.find((l) => l.id === id);
+    if (!lineup || !window.confirm(`Delete the saved lineup "${lineup.name}"?`)) return;
+    try {
+      await lineupsDocRef().update({
+        [`lineups.${id}`]: firebase.firestore.FieldValue.delete(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+      setLineupsStatus(`Deleted "${lineup.name}".`);
+    } catch (error) {
+      setLineupsStatus(`Unable to delete: ${error.message}`, true);
+    }
+  };
+
+  lineupFormEl.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser || !draftSlots) return;
+    const name = lineupNameEl.value.trim().slice(0, MAX_LINEUP_NAME);
+    if (!name) {
+      setLineupsStatus("Give the lineup a name first.", true);
+      return;
+    }
+    const existing = savedLineups.find((l) => l.name.toLowerCase() === name.toLowerCase());
+    if (existing && !window.confirm(`Replace your saved lineup "${existing.name}" with what's on screen now?`)) return;
+    if (!existing && savedLineups.length >= MAX_SAVED_LINEUPS) {
+      setLineupsStatus(`You can keep up to ${MAX_SAVED_LINEUPS} saved lineups - delete one first.`, true);
+      return;
+    }
+    // Only where each Pokémon sits - the roster itself always comes from
+    // your real team when a lineup is loaded.
+    const slots = {};
+    allPositions.forEach((p) => {
+      const pick = draftSlots[p];
+      if (pick && pick.pokemonId) slots[p] = { pokemonId: Number(pick.pokemonId), pokemonName: pick.pokemonName || "" };
+    });
+    if (!Object.keys(slots).length) {
+      setLineupsStatus("Your roster is empty - nothing to save yet.", true);
+      return;
+    }
+    const id = existing ? existing.id : db.collection("savedLineups").doc().id;
+    lineupSaveBtnEl.disabled = true;
+    try {
+      // mergeFields replaces this one lineup wholesale (a plain merge
+      // would deep-merge its slots map and keep stale positions) and
+      // leaves every other saved lineup alone.
+      await lineupsDocRef().set(
+        {
+          lineups: { [id]: { name, slots, savedAt: firebase.firestore.FieldValue.serverTimestamp() } },
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        },
+        { mergeFields: [`lineups.${id}`, "updatedAt"] }
+      );
+      lineupNameEl.value = "";
+      setLineupsStatus(existing ? `Updated "${name}".` : `Saved "${name}".`);
+    } catch (error) {
+      setLineupsStatus(`Unable to save lineup: ${error.message}`, true);
+    } finally {
+      lineupSaveBtnEl.disabled = !draftSlots;
+    }
   });
 
   resetBtnEl.addEventListener("click", () => {
@@ -528,8 +700,13 @@
 
   let unsubscribeTeams = null;
   let unsubscribeMatchups = null;
+  let unsubscribeLineups = null;
 
   const subscribe = () => {
+    if (unsubscribeLineups) unsubscribeLineups();
+    unsubscribeLineups = null;
+    savedLineups = [];
+    setLineupsStatus("");
     [unsubscribeTeams, unsubscribeMatchups].forEach((u) => u && u());
     unsubscribeTeams = unsubscribeMatchups = null;
     draftSlots = null;
@@ -573,6 +750,18 @@
         statusEl.className = "status error";
         statusEl.textContent = `Unable to load your team: ${error.message}`;
       }
+    );
+
+    unsubscribeLineups = lineupsDocRef().onSnapshot(
+      (doc) => {
+        const lineups = (doc.exists && doc.data().lineups) || {};
+        savedLineups = Object.entries(lineups)
+          .filter(([, l]) => l && l.name)
+          .map(([id, l]) => ({ id, ...l }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        renderLineups();
+      },
+      (error) => setLineupsStatus(`Unable to load saved lineups: ${error.message}`, true)
     );
 
     unsubscribeMatchups = db.collection("matchups").onSnapshot(

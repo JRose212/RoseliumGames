@@ -93,6 +93,17 @@
           <a class="btn btn-secondary" href="pokemon-myteam.html">Go to My Team</a>
           <span class="coord-actions-status" id="coord-actions-status"></span>
         </div>
+
+        <div class="coord-lineups">
+          <h3 class="roster-column-heading">Saved Lineups</h3>
+          <p class="coord-lineups-hint">Save what's on the field right now (test swaps included) under a name, and load it back here any time.</p>
+          <form class="coord-lineups-form" id="coord-lineup-form">
+            <input type="text" id="coord-lineup-name" maxlength="40" placeholder="Lineup name" aria-label="Lineup name" autocomplete="off" />
+            <button type="submit" class="btn" id="coord-lineup-save-btn" disabled>Save Lineup</button>
+          </form>
+          <p class="coord-lineups-status" id="coord-lineups-status" role="status"></p>
+          <ul class="coord-lineups-list" id="coord-lineups-list"></ul>
+        </div>
       </section>
     </main>
 

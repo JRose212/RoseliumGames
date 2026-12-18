@@ -37,6 +37,7 @@
   const lineupSubmitBtnEl = document.getElementById("lineup-submit-btn");
   const lineupDeclineBtnEl = document.getElementById("lineup-decline-btn");
   const lineupCancelBtnEl = document.getElementById("lineup-cancel-btn");
+  const lineupPresetSelectEl = document.getElementById("lineup-preset-select");
   const resultModalEl = document.getElementById("challenge-result-modal");
   const resultTitleEl = document.getElementById("challenge-result-title");
   const resultHomeLabelEl = document.getElementById("challenge-result-home-label");
@@ -79,6 +80,9 @@
   let teamsByUid = new Map();
   let matchups = [];
   let challenges = [];
+  // Your saved lineups from the Coordinator page (savedLineups/{uid},
+  // private to you) - offered as a starting point in the lineup modal.
+  let savedLineups = [];
   let resultsById = new Map(); // challengeId -> { key, data } (participants/admin only)
   // A live update from the teams/matchups/challenges listeners re-runs
   // renderHistory() for everyone, which would otherwise snap an open
@@ -458,6 +462,7 @@
       .join("");
     lineupGridEl.querySelectorAll("select").forEach((sel) => sel.addEventListener("change", markDuplicates));
     markDuplicates();
+    renderPresetOptions();
     lineupModalEl.hidden = false;
   };
 
@@ -474,6 +479,76 @@
       sel.classList.toggle("challenge-lineup-dup", Boolean(sel.value) && counts.get(sel.value) > 1);
     });
   };
+
+  // --- Saved lineup presets ---
+  // Same placement the Coordinator's Load uses: each saved Pokémon still on
+  // your roster goes back to its saved slot, ones you've since lost leave
+  // that slot open, and ones you've picked up since fill open slots (bench
+  // first) - so a preset always comes out as a complete, valid lineup.
+  const presetPlacement = (lineup, currentSlots) => {
+    const rosterIds = new Set();
+    positions.forEach((pos) => {
+      const pick = currentSlots[pos];
+      if (pick && pick.pokemonId) rosterIds.add(Number(pick.pokemonId));
+    });
+    const placement = {};
+    const placed = new Set();
+    let missing = 0;
+    positions.forEach((pos) => {
+      const saved = lineup.slots && lineup.slots[pos];
+      if (!saved || !saved.pokemonId) return;
+      const id = Number(saved.pokemonId);
+      if (!rosterIds.has(id)) {
+        missing += 1;
+      } else if (!placed.has(id)) {
+        placement[pos] = id;
+        placed.add(id);
+      }
+    });
+    const leftovers = [...rosterIds].filter((id) => !placed.has(id));
+    const open = positions.filter((pos) => !placement[pos]);
+    const openOrdered = [...open.filter((pos) => pos.startsWith("BENCH")), ...open.filter((pos) => !pos.startsWith("BENCH"))];
+    leftovers.forEach((id, i) => {
+      if (openOrdered[i]) placement[openOrdered[i]] = id;
+    });
+    return { placement, missing, added: leftovers.length };
+  };
+
+  const renderPresetOptions = () => {
+    if (!lineupPresetSelectEl) return;
+    if (!savedLineups.length) {
+      lineupPresetSelectEl.innerHTML = `<option value="">No saved lineups yet - make one on the Coordinator page</option>`;
+      lineupPresetSelectEl.disabled = true;
+      return;
+    }
+    lineupPresetSelectEl.disabled = false;
+    lineupPresetSelectEl.innerHTML =
+      `<option value="">Your current roster</option>` +
+      savedLineups.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.name)}</option>`).join("");
+    lineupPresetSelectEl.value = "";
+  };
+
+  const applyPreset = () => {
+    if (!lineupContext) return;
+    const myTeam = teamsByUid.get(myUid());
+    const currentSlots = (myTeam && myTeam.slots) || {};
+    const lineup = savedLineups.find((l) => l.id === lineupPresetSelectEl.value);
+    // "Your current roster" puts every select back to your real slots.
+    const { placement, missing, added } = lineup
+      ? presetPlacement(lineup, currentSlots)
+      : { placement: Object.fromEntries(positions.map((pos) => [pos, currentSlots[pos] && currentSlots[pos].pokemonId])), missing: 0, added: 0 };
+    lineupGridEl.querySelectorAll("select").forEach((sel) => {
+      const id = placement[sel.dataset.pos];
+      sel.value = id ? String(id) : "";
+    });
+    markDuplicates();
+    const notes = [];
+    if (missing) notes.push(`${missing} Pokémon no longer on your roster left open`);
+    if (added) notes.push(`${added} newer Pokémon placed in open slots`);
+    showLineupMessage(lineup && notes.length ? `Loaded "${lineup.name}": ${notes.join("; ")}.` : "", false);
+  };
+
+  if (lineupPresetSelectEl) lineupPresetSelectEl.addEventListener("change", applyPreset);
 
   const validatedSlots = () => {
     const { roster } = lineupContext;
@@ -853,6 +928,7 @@
     unsubscribers = [];
     resultsById = new Map();
     lastSeenWrittenMs = 0;
+    savedLineups = [];
 
     if (!user) {
       statusEl.hidden = false;
@@ -897,6 +973,21 @@
           statusEl.className = "status error";
           statusEl.textContent = `Unable to load challenges: ${error.message}`;
         }
+      )
+    );
+    unsubscribers.push(
+      db.collection("savedLineups").doc(user.uid).onSnapshot(
+        (doc) => {
+          const lineups = (doc.exists && doc.data().lineups) || {};
+          savedLineups = Object.entries(lineups)
+            .filter(([, l]) => l && l.name)
+            .map(([id, l]) => ({ id, ...l }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          // Only refresh the picker while the modal is closed - mid-build
+          // it would snap the choice back to "Your current roster".
+          if (lineupModalEl.hidden) renderPresetOptions();
+        },
+        () => {}
       )
     );
   });
