@@ -260,14 +260,17 @@
   --ball-button: #ee1515;
 }
 
-/* Rare Candy - same em-sized circle as the balls above, but a blue/white
-   swirl instead of a top/bottom split, to match the item's actual color. */
+/* Rare Candy - the site's own PokeAPI item sprite (same stable raw.githack
+   URL PokeAPI's /item/rare-candy endpoint returns under sprites.default),
+   not a hand-drawn stand-in. */
 .holiday-drift-candy {
-  width: 1em;
-  height: 1em;
-  border-radius: 50%;
-  border: 1px solid #103a6b;
-  background: repeating-conic-gradient(#2e86de 0deg 40deg, #eaf4ff 40deg 80deg);
+  width: 1.4em;
+  height: 1.4em;
+  background-image: url("https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/rare-candy.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  image-rendering: pixelated;
 }
 
 @keyframes holiday-fall {
