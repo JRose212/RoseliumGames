@@ -350,8 +350,10 @@
 
     const matchup = findOpponentMatchup();
     const weekOpponentUid = matchup ? (matchup.homeUid === currentUser.uid ? matchup.awayUid : matchup.homeUid) : null;
+    // Hidden teams (admin-only toggle, Rosters page) stay out of the
+    // dropdown - unless one is somehow this week's actual opponent.
     const otherTeams = [...teamsByUid.entries()]
-      .filter(([uid]) => uid !== currentUser.uid)
+      .filter(([uid, team]) => uid !== currentUser.uid && (!team.hidden || uid === weekOpponentUid))
       .sort(([, a], [, b]) => teamLabel(a).localeCompare(teamLabel(b)));
 
     if (!otherTeams.length) {
@@ -366,7 +368,7 @@
     // team gone) fall back to the first team alphabetically so the page
     // still works as a scouting tool.
     defaultOpponentUid = weekOpponentUid && teamsByUid.has(weekOpponentUid) ? weekOpponentUid : otherTeams[0][0];
-    if (chosenOpponentUid && (chosenOpponentUid === currentUser.uid || !teamsByUid.has(chosenOpponentUid))) {
+    if (chosenOpponentUid && !otherTeams.some(([uid]) => uid === chosenOpponentUid)) {
       chosenOpponentUid = null;
     }
     const opponentUid = chosenOpponentUid || defaultOpponentUid;
