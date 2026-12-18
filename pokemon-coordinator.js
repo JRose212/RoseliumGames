@@ -13,6 +13,7 @@
   const tabOffenseEl = document.getElementById("coord-tab-offense");
   const tabDefenseEl = document.getElementById("coord-tab-defense");
   const matchupLabelEl = document.getElementById("coord-matchup-label");
+  const opponentSelectEl = document.getElementById("coord-opponent-select");
   const fieldDefenseEl = document.getElementById("coord-field-defense");
   const fieldOffenseEl = document.getElementById("coord-field-offense");
   const poolEl = document.getElementById("coord-pool");
@@ -157,6 +158,13 @@
   let teamsByUid = new Map();
   let matchups = [];
   let mode = "offense"; // "offense" | "defense"
+  // Which team the "Coordinator vs." dropdown compares against. null means
+  // "follow the default" - your next scheduled opponent - so when the week
+  // rolls over the page moves on to the new opponent by itself. Only an
+  // explicit pick of some other team pins it.
+  let chosenOpponentUid = null;
+  let defaultOpponentUid = null;
+  let opponentOptionsKey = "";
 
   // draftSlots is the sandbox's working copy of the whole slots map (all
   // 26 positions) - a cross-unit swap (e.g. testing a defender at WR)
@@ -185,6 +193,30 @@
   const isDirty = () => {
     if (!draftSlots || !baselineSlots) return false;
     return allPositions.some((p) => !sameSlot(draftSlots[p], baselineSlots[p]));
+  };
+
+  const teamLabel = (team) => (team && team.teamName) || "Unnamed Team";
+
+  // Rebuilt only when the team list (or the week's opponent) actually
+  // changes - a live snapshot re-rendering the page would otherwise
+  // replace the options and snap shut a dropdown someone has open.
+  const renderOpponentOptions = (otherTeams, weekOpponentUid, matchup, opponentUid) => {
+    const ordered = [
+      ...otherTeams.filter(([uid]) => uid === weekOpponentUid),
+      ...otherTeams.filter(([uid]) => uid !== weekOpponentUid),
+    ];
+    const options = ordered.map(([uid, team]) => ({
+      uid,
+      label: uid === weekOpponentUid && matchup ? `${teamLabel(team)} (Week ${matchup.week} opponent)` : teamLabel(team),
+    }));
+    const key = JSON.stringify(options);
+    if (key !== opponentOptionsKey) {
+      opponentOptionsKey = key;
+      opponentSelectEl.innerHTML = options
+        .map((o) => `<option value="${escapeHtml(o.uid)}">${escapeHtml(o.label)}</option>`)
+        .join("");
+    }
+    opponentSelectEl.value = opponentUid;
   };
 
   const findOpponentMatchup = () => {
@@ -293,23 +325,43 @@
     if (!currentUser || !draftSlots) return;
 
     const matchup = findOpponentMatchup();
+    const weekOpponentUid = matchup ? (matchup.homeUid === currentUser.uid ? matchup.awayUid : matchup.homeUid) : null;
+    const otherTeams = [...teamsByUid.entries()]
+      .filter(([uid]) => uid !== currentUser.uid)
+      .sort(([, a], [, b]) => teamLabel(a).localeCompare(teamLabel(b)));
 
-    if (!matchup) {
+    if (!otherTeams.length) {
       cardEl.hidden = true;
       statusEl.hidden = false;
       statusEl.className = "status";
-      statusEl.textContent = "No upcoming matchup scheduled yet - the Coordinator needs an opponent to compare against.";
+      statusEl.textContent = "No other teams in the league yet - the Coordinator needs an opponent to compare against.";
       return;
     }
 
-    const opponentUid = matchup.homeUid === currentUser.uid ? matchup.awayUid : matchup.homeUid;
+    // Default to this week's opponent; with no game scheduled (or their
+    // team gone) fall back to the first team alphabetically so the page
+    // still works as a scouting tool.
+    defaultOpponentUid = weekOpponentUid && teamsByUid.has(weekOpponentUid) ? weekOpponentUid : otherTeams[0][0];
+    if (chosenOpponentUid && (chosenOpponentUid === currentUser.uid || !teamsByUid.has(chosenOpponentUid))) {
+      chosenOpponentUid = null;
+    }
+    const opponentUid = chosenOpponentUid || defaultOpponentUid;
     const opponent = teamsByUid.get(opponentUid);
     const opponentSlots = (opponent && opponent.slots) || {};
 
     statusEl.hidden = true;
     cardEl.hidden = false;
 
-    matchupLabelEl.textContent = `Week ${matchup.week} vs. ${opponent ? opponent.teamName || "Unnamed Team" : "Unknown team"}`;
+    renderOpponentOptions(otherTeams, weekOpponentUid, matchup, opponentUid);
+
+    // Always names this week's real opponent, even while scouting someone
+    // else from the dropdown.
+    const weekOpponent = weekOpponentUid ? teamsByUid.get(weekOpponentUid) : null;
+    let matchupText = matchup
+      ? `Week ${matchup.week} vs. ${weekOpponent ? teamLabel(weekOpponent) : "Unknown team"}`
+      : "No upcoming matchup scheduled yet.";
+    if (opponentUid !== weekOpponentUid) matchupText += ` · Now viewing ${teamLabel(opponent)}`;
+    matchupLabelEl.textContent = matchupText;
 
     tabOffenseEl.classList.toggle("coord-mode-tab--active", mode === "offense");
     tabDefenseEl.classList.toggle("coord-mode-tab--active", mode === "defense");
@@ -410,6 +462,12 @@
     if (mode === "defense") return;
     mode = "defense";
     selected = null;
+    render();
+  });
+
+  opponentSelectEl.addEventListener("change", () => {
+    const uid = opponentSelectEl.value;
+    chosenOpponentUid = uid && uid !== defaultOpponentUid ? uid : null;
     render();
   });
 

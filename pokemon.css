@@ -2377,6 +2377,27 @@ body[data-page^="pokemon-"] .app-content {
   margin-top: 0.5rem;
 }
 
+.coord-opponent-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.coord-opponent-picker select {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-strong);
+  color: var(--text);
+  font: inherit;
+  text-transform: none;
+}
+
 .coord-field-stack {
   margin-top: 1rem;
 }
