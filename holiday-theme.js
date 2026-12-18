@@ -156,15 +156,25 @@
       badge.appendChild(mark);
     }
 
+    const ballTypes = ["holiday-drift-pokeball", "holiday-drift-ultraball", "holiday-drift-masterball", "holiday-drift-heavyball"];
     const layer = make("div", "holiday-drift");
     layer.setAttribute("aria-hidden", "true");
+    let ballIndex = 0;
     for (let i = 0; i < 14; i++) {
-      // Christmas: every 5th piece (~20%) is a little Pokeball instead of
-      // an emoji - a nod to the league theme mixed into the snow.
-      const isPokeball = h.key === "christmas" && i % 5 === 0;
+      // Christmas: every 5th piece (~20%) is a little ball - cycling
+      // through Pokeball/Ultra/Master/Heavy - instead of an emoji, plus
+      // one slot that's a Rare Candy, as a nod to the league theme mixed
+      // into the snow.
+      const isBall = h.key === "christmas" && i % 5 === 0;
+      const isCandy = h.key === "christmas" && i === 7;
       const piece = document.createElement("span");
-      piece.className = isPokeball ? "holiday-drift-piece holiday-drift-pokeball" : "holiday-drift-piece";
-      if (!isPokeball) piece.textContent = h.emoji[i % h.emoji.length];
+      if (isBall) {
+        piece.className = `holiday-drift-piece holiday-drift-ball ${ballTypes[ballIndex % ballTypes.length]}`;
+        ballIndex++;
+      } else {
+        piece.className = "holiday-drift-piece";
+        piece.textContent = isCandy ? "🍬" : h.emoji[i % h.emoji.length];
+      }
       piece.style.left = `${(i * 7.1 + (i % 3) * 2.3) % 100}%`;
       piece.style.animationDelay = `${-(i * 1.7) % 22}s`;
       piece.style.animationDuration = `${16 + (i % 5) * 2.5}s`;
