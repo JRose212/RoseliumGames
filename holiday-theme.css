@@ -260,6 +260,16 @@
   --ball-button: #ee1515;
 }
 
+/* Rare Candy - same em-sized circle as the balls above, but a blue/white
+   swirl instead of a top/bottom split, to match the item's actual color. */
+.holiday-drift-candy {
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  border: 1px solid #103a6b;
+  background: repeating-conic-gradient(#2e86de 0deg 40deg, #eaf4ff 40deg 80deg);
+}
+
 @keyframes holiday-fall {
   0% {
     transform: translate3d(0, 0, 0) rotate(0deg);

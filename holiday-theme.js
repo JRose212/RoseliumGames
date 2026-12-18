@@ -171,9 +171,14 @@
       if (isBall) {
         piece.className = `holiday-drift-piece holiday-drift-ball ${ballTypes[ballIndex % ballTypes.length]}`;
         ballIndex++;
+      } else if (isCandy) {
+        // Rare Candy's actual item color is blue/white, not whatever a
+        // text emoji glyph happens to render as - drawn the same way as
+        // the balls above so the color is pinned down.
+        piece.className = "holiday-drift-piece holiday-drift-candy";
       } else {
         piece.className = "holiday-drift-piece";
-        piece.textContent = isCandy ? "🍬" : h.emoji[i % h.emoji.length];
+        piece.textContent = h.emoji[i % h.emoji.length];
       }
       piece.style.left = `${(i * 7.1 + (i % 3) * 2.3) % 100}%`;
       piece.style.animationDelay = `${-(i * 1.7) % 22}s`;
