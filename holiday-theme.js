@@ -156,25 +156,21 @@
       badge.appendChild(mark);
     }
 
-    const ballTypes = ["holiday-drift-pokeball", "holiday-drift-ultraball", "holiday-drift-masterball", "holiday-drift-heavyball"];
     const layer = make("div", "holiday-drift");
     layer.setAttribute("aria-hidden", "true");
-    let ballIndex = 0;
+    // Christmas: pieces 1, 5, 9 and 13 are real Poke Ball item sprites
+    // (one of each ball below) and piece 7 is a Rare Candy, instead of
+    // emoji - a nod to the league theme mixed into the snow.
+    const balls = ["poke-ball", "ultra-ball", "master-ball", "heavy-ball"];
     for (let i = 0; i < 14; i++) {
-      // Christmas: every 5th piece (~20%) is a little ball - cycling
-      // through Pokeball/Ultra/Master/Heavy - instead of an emoji, plus
-      // one slot that's a Rare Candy, as a nod to the league theme mixed
-      // into the snow.
-      const isBall = h.key === "christmas" && i % 5 === 0;
+      const isBall = h.key === "christmas" && i % 4 === 1;
       const isCandy = h.key === "christmas" && i === 7;
-      const piece = document.createElement("span");
+      const piece = document.createElement(isBall ? "img" : "span");
       if (isBall) {
-        piece.className = `holiday-drift-piece holiday-drift-ball ${ballTypes[ballIndex % ballTypes.length]}`;
-        ballIndex++;
+        piece.className = "holiday-drift-piece holiday-drift-ball";
+        piece.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${balls[(i - 1) / 4]}.png`;
+        piece.alt = "";
       } else if (isCandy) {
-        // Rare Candy's actual item color is blue/white, not whatever a
-        // text emoji glyph happens to render as - drawn the same way as
-        // the balls above so the color is pinned down.
         piece.className = "holiday-drift-piece holiday-drift-candy";
       } else {
         piece.className = "holiday-drift-piece";

@@ -217,47 +217,13 @@
   will-change: transform;
 }
 
-/* Same gradient trick as .pokemon-nav-badge-icon, sized to the drift
-   piece's own font-size (em-based) so it blends in with the emoji. Shared
-   geometry lives here; each ball type below just swaps the top color and
-   the center button color via --ball-button. */
+/* PokeAPI item sprites (30x30 pixel art with transparent padding around
+   the ball), sized off the piece's font-size so they scale with the
+   emoji, and kept crisp instead of blurred when scaled up. */
 .holiday-drift-ball {
-  width: 1em;
-  height: 1em;
-  border-radius: 50%;
-  border: 1px solid #1a0f0f;
-}
-
-.holiday-drift-ball::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0.3em;
-  height: 0.3em;
-  background: var(--ball-button, #fff);
-  border: 1px solid #1a0f0f;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.holiday-drift-pokeball {
-  background: linear-gradient(to bottom, #ee1515 0%, #ee1515 46%, #1a0f0f 46%, #1a0f0f 54%, #fff 54%, #fff 100%);
-}
-
-.holiday-drift-ultraball {
-  background: linear-gradient(to bottom, #2b2b2b 0%, #2b2b2b 46%, #1a0f0f 46%, #1a0f0f 54%, #fff 54%, #fff 100%);
-  --ball-button: #ffcb05;
-}
-
-.holiday-drift-masterball {
-  background: linear-gradient(to bottom, #8d3fd1 0%, #8d3fd1 46%, #1a0f0f 46%, #1a0f0f 54%, #fff 54%, #fff 100%);
-  --ball-button: #ff6fd8;
-}
-
-.holiday-drift-heavyball {
-  background: linear-gradient(to bottom, #565c62 0%, #565c62 46%, #1a0f0f 46%, #1a0f0f 54%, #fff 54%, #fff 100%);
-  --ball-button: #ee1515;
+  width: 1.8em;
+  height: 1.8em;
+  image-rendering: pixelated;
 }
 
 /* Rare Candy - the site's own PokeAPI item sprite (same stable raw.githack
