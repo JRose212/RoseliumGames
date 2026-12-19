@@ -409,6 +409,7 @@ body[data-page="vivarium"] [hidden] {
 }
 
 .viv-online,
+.viv-buffs,
 .viv-controls {
   margin: 0;
   padding: 0;
@@ -419,13 +420,15 @@ body[data-page="vivarium"] [hidden] {
   color: var(--viv-muted);
 }
 
-.viv-online span {
+.viv-online span,
+.viv-buffs span {
   color: var(--viv-sepia);
   font-size: 0.75rem;
   margin-left: 0.25rem;
 }
 
-.viv-online strong {
+.viv-online strong,
+.viv-buffs strong {
   color: var(--viv-paper);
 }
 

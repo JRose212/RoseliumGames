@@ -92,6 +92,10 @@
     cricketDk: "#5f5b36",
     pangolin: "#a8916c",
     pangolinDk: "#76644a",
+    rat: "#857767",
+    ratDk: "#62574a",
+    hyena: "#b8a073",
+    hyenaDk: "#8a7550",
   };
 
   // Used by the game for its dialogue boxes and name tags.
@@ -727,10 +731,12 @@
   // --- Characters ---
   // spec: { species, fur, coat, hat, pants, accessory }
   //   species: frog | raccoon | duck | penguin | cat | dog | rabbit | bird |
-  //            bear | mouse | owl | pig | cricket | pangolin | human
+  //            bear | mouse | owl | pig | cricket | pangolin | rat | hyena |
+  //            human
   //   fur / coat / pants: palette shades (0-2)
   //   hat: none | fedora | cap | cloche | police
-  //   accessory: none | bowtie | pearls | spectacles | scarf | monocle
+  //   accessory: none | bowtie | pearls | spectacles | scarf | monocle |
+  //              pocketsquare | lipstick
   // Directions: "down", "up", "left" (and "right" = mirrored left).
 
   const paintCharacter = (spec, dir, frame) => {
@@ -1020,6 +1026,54 @@
           p.speckle([[5, 3], [7, 3], [9, 3], [6, 4], [8, 4], [10, 4], [5, 5], [7, 5], [9, 5], [6, 6], [8, 6], [10, 6]], dark(fur));
         }
         break;
+      case "rat":
+        // Small round pink-lined ears, a pointed snout, a pink nose.
+        if (!side) {
+          p.rect(3, 1, 3, 3, fur);
+          p.rect(10, 1, 3, 3, fur);
+          if (dir === "down") {
+            p.px(4, 2, "rose");
+            p.px(11, 2, "rose");
+          }
+        } else {
+          p.rect(7, 1, 3, 3, fur);
+          p.px(8, 2, "rose");
+        }
+        eyes();
+        if (dir === "down") {
+          p.px(7, 6, "rose");
+          p.px(8, 6, "rose");
+        } else if (side) {
+          p.rect(2, 5, 2, 2, fur);
+          p.px(1, 6, "rose");
+        }
+        break;
+      case "hyena":
+        // Big round ears, a dark muzzle, spots, and a mane down the back.
+        if (!side) {
+          p.rect(3, 0, 3, 3, fur);
+          p.rect(10, 0, 3, 3, fur);
+          p.px(4, 1, dark(fur));
+          p.px(11, 1, dark(fur));
+        } else {
+          p.rect(8, 0, 3, 3, fur);
+          p.px(9, 1, dark(fur));
+        }
+        eyes();
+        if (dir === "down") {
+          p.rect(6, 6, 4, 2, "charcoal");
+          p.px(7, 6, 3);
+          p.px(8, 6, 3);
+          p.speckle([[5, 3], [10, 3], [4, 6], [11, 6]], dark(fur));
+        } else if (side) {
+          p.rect(2, 5, 3, 3, "charcoal");
+          p.px(2, 5, 3);
+          p.speckle([[8, 4], [9, 6]], dark(fur));
+        } else {
+          p.vline(7, 2, 6, dark(fur));
+          p.vline(8, 2, 6, dark(fur));
+        }
+        break;
       case "human":
         if (dir === "down") {
           p.px(6, 5, 3);
@@ -1150,6 +1204,22 @@
           p.hline(4, 3, 3, "mustard");
           p.speckle([[4, 4], [6, 4]], "mustard");
           p.speckle([[6, 5], [7, 6]], "mustardDk");
+        }
+        break;
+      case "pocketsquare":
+        // A neat cream pocket square - a little old-fashioned.
+        if (dir === "down") {
+          p.speckle([[10, 9], [11, 9]], "cream");
+        } else if (side) {
+          p.px(9, 9, "cream");
+        }
+        break;
+      case "lipstick":
+        // Red lipstick.
+        if (dir === "down") {
+          p.speckle([[7, 7], [8, 7]], "oxblood");
+        } else if (side) {
+          p.px(3, 6, "oxblood");
         }
         break;
       default:

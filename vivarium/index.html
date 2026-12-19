@@ -43,7 +43,7 @@
       <section class="viv-intro">
         <p class="viv-eyebrow">Roselium Games presents</p>
         <h1 class="viv-title">Vivarium</h1>
-        <p class="viv-tagline">The city runs on paws, claws and coffee. Nobody remembers where the humans went. Until one walks into Moe's Diner on a Monday morning.</p>
+        <p class="viv-tagline">The city runs on paws, claws, coffee and cognac. Nobody remembers where the humans went. Then the radio says one's turned up in town.</p>
       </section>
 
       <nav class="viv-nav" aria-label="Vivarium navigation">
@@ -75,7 +75,7 @@
       <!-- First time: make your character -->
       <section class="viv-card" id="viv-creator" hidden>
         <h2>Who are you?</h2>
-        <p>Whatever you are, you work nine to five at Brindle &amp; Sons Insurance. You take the bus. You are very, very tired.</p>
+        <p>Monday morning on Elm Street. The radio alarm is going, and it has news.</p>
         <form class="viv-form viv-creator-form" id="viv-creator-form">
           <canvas id="viv-creator-preview" width="272" height="96" aria-label="Your character, from the front, side and back"></canvas>
           <label>You are…
@@ -100,7 +100,7 @@
             </select>
           </label>
           <div class="viv-form-buttons">
-            <button type="submit" class="viv-btn">Start Monday</button>
+            <button type="submit" class="viv-btn">Start the day</button>
           </div>
         </form>
       </section>
@@ -141,9 +141,15 @@
             </div>
           </div>
           <div class="viv-card viv-card--tight">
+            <p class="viv-side-label">Wallet <span class="viv-count" id="viv-wallet"></span></p>
+            <p class="viv-side-label">Feeling</p>
+            <ul class="viv-buffs" id="viv-buffs"></ul>
+            <p class="viv-chat-hint">Coffee sharpens your eyes, a smoke steadies your nerves, cognac makes you charming (and a little less sharp). Some choices only show up when you're feeling it.</p>
+          </div>
+          <div class="viv-card viv-card--tight">
             <p class="viv-side-label">Backpack <span class="viv-count" id="viv-bag-count"></span></p>
             <ul class="viv-slots" id="viv-bag"></ul>
-            <p class="viv-chat-hint">Click an item to look at it. Spare room is in the trunk at home.</p>
+            <p class="viv-chat-hint">Click an item to look at it or use it. Spare room is in the trunk at home.</p>
           </div>
           <div class="viv-card viv-card--tight">
             <p class="viv-side-label">On Elm Street now</p>

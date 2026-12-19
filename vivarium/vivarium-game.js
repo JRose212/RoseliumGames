@@ -83,6 +83,9 @@
     name: "",
     look: null,
     flags: {},
+    cash: 0, // cents
+    buffs: {}, // buff id -> expiry time (ms since epoch)
+    pocket: null, // Remmy's random coat item this session
     bag: [], // item ids, at most BAG_MAX
     home: [], // item ids in the trunk at home, at most HOME_MAX
     storageOpen: false,
@@ -121,6 +124,36 @@
       const character = WORLD.characters[(game.lookChoice || {}).character];
       return character ? character.pronouns : "they/them";
     },
+    // Which named character you're playing: g.is("charlie").
+    is: (id) => (game.lookChoice || {}).character === id,
+    get cash() {
+      return game.cash;
+    },
+    // A stat's current value: the sum of every buff still in effect.
+    stat: (name) => activeBuffs().reduce((sum, id) => sum + (WORLD.buffs[id].stats[name] || 0), 0),
+  };
+
+  const character = () => WORLD.characters[(game.lookChoice || {}).character] || {};
+
+  const activeBuffs = () => {
+    const now = Date.now();
+    return Object.keys(game.buffs).filter((id) => WORLD.buffs[id] && game.buffs[id] > now);
+  };
+
+  const addBuff = (id) => {
+    const buff = WORLD.buffs[id];
+    if (!buff) return;
+    game.buffs[id] = Date.now() + buff.mins * 60 * 1000;
+    dirty = true;
+    renderWallet();
+    saveGame();
+  };
+
+  const changeCash = (cents) => {
+    game.cash = Math.max(0, game.cash + cents);
+    dirty = true;
+    renderWallet();
+    saveGame();
   };
 
   const setFlag = (flag) => {
@@ -216,9 +249,11 @@
     }
   };
 
+  // `to` may be a function of the game, e.g. a front door that leads to a
+  // different apartment depending on who you're playing.
   const startWarp = (to) => {
     game.path = [];
-    game.fade = { phase: "out", t: 0, to };
+    game.fade = { phase: "out", t: 0, to: typeof to === "function" ? to(api) : to };
   };
 
   const enterRoom = (to, { showBanner = true } = {}) => {
@@ -392,6 +427,23 @@
       }
       if (item && item.take) {
         takeItem(item.take);
+        continue;
+      }
+      if (item && item.pay) {
+        changeCash(-item.pay);
+        d.queue.unshift({ narr: `(-${WORLD.money(item.pay)}. ${WORLD.money(game.cash)} left.)` });
+        continue;
+      }
+      if (item && item.earn) {
+        changeCash(item.earn);
+        continue;
+      }
+      if (item && item.buff) {
+        addBuff(item.buff);
+        const stats = Object.entries(WORLD.buffs[item.buff].stats)
+          .map(([stat, n]) => `${n > 0 ? "+" : ""}${n} ${WORLD.statNames[stat] || stat}`)
+          .join(", ");
+        d.queue.unshift({ narr: `(${stats} for ${WORLD.buffs[item.buff].mins} minutes.)` });
         continue;
       }
       if (item && item.openStorage) {
@@ -921,6 +973,10 @@
         y: p.y,
         dir: p.dir,
         flags: game.flags,
+        v: WORLD.storyVersion,
+        cash: game.cash,
+        buffs: game.buffs,
+        pocket: game.pocket,
         // The database drops empty lists, so `v` marks "has an inventory"
         // - a missing bag/home then really does mean empty.
         inv: { v: 1, bag: game.bag, home: game.home },
@@ -1101,21 +1157,67 @@
       game.home = knownItems(save.inv.home).slice(0, HOME_MAX);
       return;
     }
-    // New game, or a save from before inventories: fill the trunk, and
-    // hand back anything the story already gave you.
-    game.home = [...WORLD.homeStart];
-    game.bag = [];
-    if (game.flags.hasDevice) game.bag.push("device");
-    if (game.flags.boughtPaper) game.bag.push("newspaper");
+    // New game: fill the trunk and the backpack with the character's things.
+    game.home = [...(character().homeStart || WORLD.homeStart)];
+    game.bag = [...(character().startBag || [])];
     dirty = true;
+  };
+
+  // Remmy's coat: each time you play him, the last odd thing in his pocket
+  // is gone and a new one has turned up.
+  const refillPocket = () => {
+    if (!api.is("remmy")) return [];
+    if (game.pocket) {
+      const i = game.bag.indexOf(game.pocket);
+      if (i >= 0) game.bag.splice(i, 1);
+    }
+    const pool = WORLD.remmyPocket.filter((id) => id !== game.pocket && !game.bag.includes(id) && !game.home.includes(id));
+    if (!pool.length) return [];
+    game.pocket = pool[Math.floor(Math.random() * pool.length)];
+    dirty = true;
+    return [{ narr: `You reach into your coat and find... a ${WORLD.items[game.pocket].name}. No idea how it got there.` }, { give: game.pocket }];
   };
 
   const examineItem = (id) => {
     if (!running || game.dialogue || game.storageOpen || game.fade) return;
     const item = WORLD.items[id];
-    if (item) startDialogue([{ narr: `${item.name}. ${item.about}` }], null);
+    if (!item) return;
+    const lines = [{ narr: `${item.name}. ${item.about}` }];
+    if (item.use) {
+      lines.push({
+        choice: "Use it?",
+        options: [
+          { label: item.useLabel || "Use", then: item.use },
+          { label: "Put it away", then: [] },
+        ],
+      });
+    }
+    startDialogue(lines, null);
     screenEl.focus();
   };
+
+  // --- Wallet and how you're feeling (buffs) ---
+
+  const walletEl = $("viv-wallet");
+  const buffsEl = $("viv-buffs");
+
+  const renderWallet = () => {
+    if (walletEl) walletEl.textContent = WORLD.money(game.cash);
+    if (!buffsEl) return;
+    const now = Date.now();
+    const rows = activeBuffs().map((id) => {
+      const buff = WORLD.buffs[id];
+      const mins = Math.max(1, Math.ceil((game.buffs[id] - now) / 60000));
+      const stats = Object.entries(buff.stats)
+        .map(([stat, n]) => `${n > 0 ? "+" : ""}${n} ${WORLD.statNames[stat] || stat}`)
+        .join(", ");
+      return `<li><strong>${escapeHtml(buff.label)}</strong> ${escapeHtml(stats)} <span>${mins} min</span></li>`;
+    });
+    buffsEl.innerHTML = rows.length ? rows.join("") : `<li class="viv-buffs-none">Nothing in your system. Yet.</li>`;
+  };
+  setInterval(() => {
+    if (running) renderWallet();
+  }, 15000);
 
   const slotsHtml = (list, max, action) =>
     Array.from({ length: max }, (_, i) => {
@@ -1195,20 +1297,27 @@
     game.lookChoice = save.look || { hat: "fedora", coat: "dark" };
     game.look = WORLD.playerLook(game.lookChoice);
     game.flags = save.flags || {};
+    game.cash = typeof save.cash === "number" ? save.cash : character().startCash || 0;
+    game.buffs = save.buffs || {};
+    game.pocket = save.pocket || null;
     loadInventory(save);
-    const spot = WORLD.rooms[save.room] ? save : WORLD.start;
+    const start = character().start || WORLD.start;
+    const spot = WORLD.rooms[save.room] ? save : start;
     authCardEl.hidden = true;
     creatorEl.hidden = true;
     gameEl.hidden = false;
-    whoEl.textContent = game.name;
+    whoEl.textContent = character().fullName || game.name;
+    const pocketLines = refillPocket();
     renderBag();
+    renderWallet();
     enterRoom({ room: spot.room, x: spot.x, y: spot.y, dir: spot.dir }, { showBanner: false });
-    game.banner = { text: room().name, sub: WORLD.dayLabel, until: performance.now() + 3500 };
+    game.banner = { text: room().name, sub: character().dayLabel || WORLD.dayLabel, until: performance.now() + 3500 };
     running = true;
     lastFrame = 0;
     requestAnimationFrame(frame);
     startPresence();
-    if (isNew) startDialogue(WORLD.intro, null);
+    const opening = [...(isNew ? character().intro || WORLD.intro : []), ...pocketLines];
+    if (opening.length) startDialogue(opening, null);
     screenEl.focus();
   };
 
@@ -1251,15 +1360,16 @@
   const creatorCoat = $("viv-creator-coat");
 
   creatorCharacter.innerHTML = Object.entries(WORLD.characters)
-    .map(([id, c]) => `<option value="${id}">${escapeHtml(c.name)}</option>`)
+    .filter(([, c]) => c.playable)
+    .map(([id, c]) => `<option value="${id}">${escapeHtml(c.fullName || c.name)}</option>`)
     .join("");
 
   const creatorChoice = () => ({ character: creatorCharacter.value, hat: creatorHat.value, coat: creatorCoat.value });
 
   const describeCharacter = () => {
     const c = WORLD.characters[creatorCharacter.value];
-    const species = WORLD.species[c.species].label.toLowerCase();
-    creatorAbout.textContent = `A ${species} (${c.pronouns}). Never without ${c.pronouns.startsWith("she") ? "her" : "his"} ${c.accessoryLabel}.`;
+    const own = c.pronouns.startsWith("she") ? "her" : c.pronouns.startsWith("he") ? "his" : "their";
+    creatorAbout.textContent = `${c.blurb || ""} Never without ${own} ${c.accessoryLabel}.`.trim();
   };
 
   const drawPreview = () => {
@@ -1287,7 +1397,8 @@
     event.preventDefault();
     const character = WORLD.characters[creatorCharacter.value];
     if (!character) return;
-    startGame({ name: character.name, look: creatorChoice(), ...WORLD.start, flags: {} }, true);
+    if (saveEnabled) showStatus("");
+    startGame({ name: character.name, look: creatorChoice(), ...(character.start || WORLD.start), flags: {} }, true);
   });
 
   // --- Sign in / create account ---
@@ -1375,8 +1486,13 @@
       ]);
       saveEnabled = true;
       showStatus("");
-      if (snap.exists()) startGame(snap.val(), false);
-      else showCreator();
+      if (snap.exists() && snap.val().v === WORLD.storyVersion) startGame(snap.val(), false);
+      else {
+        // A save from an older version of the story doesn't fit the new
+        // one, so start over (the save is replaced once they pick).
+        if (snap.exists()) showStatus("The story has been rewritten since you last played. Pick who you are and start the new day.", false);
+        showCreator();
+      }
     } catch (error) {
       saveEnabled = false;
       showStatus(`Couldn't reach Vivarium's database (${error.message}). You can play, but progress won't be saved.`, true);
