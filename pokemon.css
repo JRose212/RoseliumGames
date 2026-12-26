@@ -2549,11 +2549,15 @@ body[data-page^="pokemon-"] .app-content {
   margin-top: 1rem;
 }
 
+/* Striped turf, same 24px bands as Powderpuff's mint field but in dark
+   greens to suit this theme. Powderpuff and the Christmas theme override
+   the colors with their own. */
 .coord-field {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  border: 1px solid var(--border);
+  border: 1px solid #2f5a3d;
+  background: repeating-linear-gradient(0deg, #1b3a26 0 24px, #234a31 24px 48px);
   overflow: visible;
 }
 
@@ -2568,7 +2572,7 @@ body[data-page^="pokemon-"] .app-content {
 .coord-los-divider {
   position: relative;
   height: 1px;
-  background: repeating-linear-gradient(90deg, rgba(255, 203, 5, 0.35) 0 6px, transparent 6px 12px);
+  background: repeating-linear-gradient(90deg, rgba(255, 203, 5, 0.8) 0 8px, transparent 8px 14px);
   z-index: 0;
 }
 
@@ -2589,7 +2593,7 @@ body[data-page^="pokemon-"] .app-content {
   border-left-color: var(--coord-color-a, var(--border));
   border-right-color: var(--coord-color-b, var(--border));
   border-bottom-color: var(--coord-color-b, var(--border));
-  background: transparent;
+  background: var(--bg);
   cursor: pointer;
   text-align: center;
 }
@@ -2600,9 +2604,9 @@ body[data-page^="pokemon-"] .app-content {
 }
 
 .coord-box--empty {
-  background: rgba(199, 211, 222, 0.06);
+  background: rgba(0, 0, 0, 0.3);
   border-style: dashed;
-  border-color: var(--border);
+  border-color: #6f9a7e;
 }
 
 .coord-box--selected {
