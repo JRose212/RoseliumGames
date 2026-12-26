@@ -360,6 +360,14 @@
   // freely.
   const tradeEligible = (uidA, uidB) => hasPlayedActiveWeek(uidA) === hasPlayedActiveWeek(uidB);
 
+  // Trades and free agency close for good once the last regular-season
+  // game is final. Requires at least one regular-season matchup so an
+  // ungenerated schedule doesn't read as "season over."
+  const regularSeasonIsOver = () => {
+    const regular = matchups.filter((m) => m.round === "regular");
+    return regular.length > 0 && regular.every((m) => m.status === "final");
+  };
+
   const countByType = (typeKeys) => {
     const counts = new Map();
     typeKeys.forEach((key) => counts.set(key, (counts.get(key) || 0) + 1));
@@ -463,7 +471,7 @@
     let middle;
     if (pick) {
       const locked = pokemonInPendingTrade(teamUid, pick.pokemonId);
-      const canPropose = !isMine && currentUser && draftIsComplete() && !locked;
+      const canPropose = !isMine && currentUser && draftIsComplete() && !locked && !regularSeasonIsOver();
       middle = `<span class="roster-row-filled${canPropose ? " roster-row-filled--tradeable" : ""}"${
         canPropose
           ? ` data-trade-target="1" data-uid="${escapeHtml(teamUid)}" data-slot="${escapeHtml(position)}" data-id="${pick.pokemonId}" data-name="${escapeHtml(pick.pokemonName)}" title="Click to propose a trade for this Pokémon"`
@@ -474,6 +482,8 @@
         </span>
         ${isMine ? `<button type="button" class="roster-remove-btn" data-slot="${escapeHtml(position)}" data-id="${pick.pokemonId}" data-name="${escapeHtml(pick.pokemonName)}" title="Remove from roster">✕</button>` : ""}
         ${!isMine && locked ? `<span class="roster-row-empty" style="flex: 0;">(trade pending)</span>` : ""}`;
+    } else if (isMine && regularSeasonIsOver()) {
+      middle = `<span class="roster-row-empty">— empty — (free agency is closed for the season)</span>`;
     } else if (isMine && draftIsComplete()) {
       middle = `<span class="roster-row-empty">— empty — (sign a free agent from the <a href="pokemon-dex.html">Pokédex</a>)</span>`;
     } else if (isMine) {
@@ -684,6 +694,12 @@
       return;
     }
 
+    if (regularSeasonIsOver()) {
+      showTradeMessage("Trading is closed - the regular season is over.", true);
+      tradeSendBtnEl.disabled = true;
+      return;
+    }
+
     if (!tradeEligible(currentUser.uid, tradeOtherTeam.uid)) {
       showTradeMessage(
         "This trade is blocked for now - one of your teams has already played this week and the other hasn't.",
@@ -753,6 +769,10 @@
 
   async function sendTradeProposal() {
     if (!currentUser || !tradeOtherTeam) return;
+    if (regularSeasonIsOver()) {
+      showTradeMessage("Trading is closed - the regular season is over.", true);
+      return;
+    }
     const myTeamData = latestTeams.find((t) => t.uid === currentUser.uid);
     const give = [...tradeGiveSelected.values()];
     const receive = [...tradeReceiveSelected.values()];

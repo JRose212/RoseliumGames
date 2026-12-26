@@ -1164,6 +1164,13 @@
 
   const tradeEligible = (uidA, uidB) => hasPlayedActiveWeek(uidA) === hasPlayedActiveWeek(uidB);
 
+  // Same check as the Rosters page: trading closes for good once the last
+  // regular-season game is final (and a schedule actually exists).
+  const regularSeasonIsOver = () => {
+    const regular = matchups.filter((m) => m.round === "regular");
+    return regular.length > 0 && regular.every((m) => m.status === "final");
+  };
+
   const emptySlotCount = (team) => (config.pokemonPositions || []).filter((p) => !(team.slots || {})[p]).length;
 
   let tradeMessageTimeout = null;
@@ -1189,8 +1196,9 @@
     const viewerReceives = isIncoming ? trade.give : trade.receive;
     const viewerGives = isIncoming ? trade.receive : trade.give;
     const listNames = (items) => items.map((p) => escapeHtml(p.pokemonName)).join(", ");
+    const seasonOver = regularSeasonIsOver();
     const actions = isIncoming
-      ? `<button type="button" class="btn trade-accept-btn" data-id="${trade.id}">Accept</button>
+      ? `${seasonOver ? `<p class="status">Trading is closed - the regular season is over.</p>` : `<button type="button" class="btn trade-accept-btn" data-id="${trade.id}">Accept</button>`}
          <button type="button" class="btn btn-secondary trade-deny-btn" data-id="${trade.id}">Deny</button>`
       : `<button type="button" class="btn btn-secondary trade-cancel-btn" data-id="${trade.id}">Cancel Proposal</button>`;
     return `<div class="card trade-pending-card">
@@ -1257,6 +1265,10 @@
         const fromTeam = fromSnap.data();
         const toTeam = toSnap.data();
         if (!fromTeam || !toTeam) throw new Error("One of the teams in this trade no longer exists.");
+
+        if (regularSeasonIsOver()) {
+          throw new Error("Trading is closed - the regular season is over.");
+        }
 
         if (!tradeEligible(trade.fromUid, trade.toUid)) {
           throw new Error("This trade is blocked for now - one team has already played this week and the other hasn't.");

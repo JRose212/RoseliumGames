@@ -174,6 +174,13 @@
     return Math.min(...unplayed.map((m) => m.week));
   };
 
+  // Free agency closes for good once the last regular-season game is
+  // final (needs at least one regular-season matchup to exist).
+  const regularSeasonIsOver = () => {
+    const regular = matchups.filter((m) => m.round === "regular");
+    return regular.length > 0 && regular.every((m) => m.status === "final");
+  };
+
   const firebaseReady = Boolean(config.firebaseConfig && config.firebaseConfig.apiKey !== "YOUR_FIREBASE_API_KEY");
   if (firebaseReady) {
     try {
@@ -196,7 +203,7 @@
     return fa.week === week ? fa.signings || 0 : 0;
   };
 
-  const canSignFreeAgents = () => Boolean(currentUser && myTeam && seasonHasStarted());
+  const canSignFreeAgents = () => Boolean(currentUser && myTeam && seasonHasStarted() && !regularSeasonIsOver());
 
   const isSignable = (id) => canSignFreeAgents() && !legendaryIds.has(id) && !draftedMap.has(id);
 
@@ -210,6 +217,12 @@
       faLimitStatusEl.hidden = false;
       faLimitStatusEl.className = "status";
       faLimitStatusEl.textContent = "Free agency opens once the season starts.";
+      return;
+    }
+    if (regularSeasonIsOver()) {
+      faLimitStatusEl.hidden = false;
+      faLimitStatusEl.className = "status";
+      faLimitStatusEl.textContent = "Free agency is closed - the regular season is over.";
       return;
     }
     const used = signingsUsedThisWeek();
@@ -425,6 +438,7 @@
         if (newDraftedSnap.exists) throw new Error("That Pokémon was just signed by someone else.");
 
         if (!seasonState) throw new Error("Free agency opens once the season starts.");
+        if (regularSeasonIsOver()) throw new Error("Free agency is closed - the regular season is over.");
 
         // Derived from matchups (see currentActiveWeek above), not
         // seasonState.currentWeek - that field is stuck at 1 for the
