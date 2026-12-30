@@ -77,15 +77,25 @@
   // just those two leagues by URL path, since all three share this file.
   const CHRISTMAS_SEASON_START = new Date(2026, 11, 15, 0, 0, 0);
   const CHRISTMAS_SEASON_END = new Date(2026, 11, 26, 0, 0, 0); // exclusive - through end of Dec 25
-  const inChristmasSeasonLeague = () => !window.location.pathname.includes("/big-woof-league/");
+  const inExtendedSeasonLeague = () => !window.location.pathname.includes("/big-woof-league/");
+
+  // Same one-off idea as the Christmas stretch above: New Year's runs Dec
+  // 30 2026 through Jan 3 2027 (covering both New Year's Eve and Day plus
+  // the days around them, not just those two single calendar days), same
+  // Pokeball/Powderpuff-only scoping, same one-year-only intent.
+  const NEWYEAR_SEASON_START = new Date(2026, 11, 30, 0, 0, 0);
+  const NEWYEAR_SEASON_END = new Date(2027, 0, 4, 0, 0, 0); // exclusive - through end of Jan 3
 
   const override = new URLSearchParams(window.location.search).get("holiday");
   const pickHoliday = () => {
     if (override === "none") return null;
     if (override) return holidays.find((h) => h.key === override) || null;
     const now = new Date();
-    if (now >= CHRISTMAS_SEASON_START && now < CHRISTMAS_SEASON_END && inChristmasSeasonLeague()) {
+    if (now >= CHRISTMAS_SEASON_START && now < CHRISTMAS_SEASON_END && inExtendedSeasonLeague()) {
       return holidays.find((h) => h.key === "christmas") || null;
+    }
+    if (now >= NEWYEAR_SEASON_START && now < NEWYEAR_SEASON_END && inExtendedSeasonLeague()) {
+      return holidays.find((h) => h.key === "new-years-day") || null;
     }
     return holidayFor(now);
   };
