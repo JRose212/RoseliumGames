@@ -879,9 +879,7 @@
       matchupCardEl.hidden = true;
       return;
     }
-    const upcoming = matchups
-      .filter((m) => m.status === "scheduled" && (m.homeUid === currentUser.uid || m.awayUid === currentUser.uid))
-      .sort((a, b) => a.date.toMillis() - b.date.toMillis())[0];
+    const upcoming = nextMatchup();
 
     if (!upcoming) {
       matchupCardEl.hidden = false;
@@ -1169,11 +1167,50 @@
   let unsubscribeTrainingLog = null;
   let unsubscribeTrades = null;
 
+  // Earliest training date that can count toward this game: the team's
+  // previous game, minus two days so time zones can't clip anything.
+  // "" (sorts before every date) means no previous game, so load it all.
+  const trainingStartKey = (uid, matchup) => {
+    const prev = previousMatchupFor(uid, matchup);
+    if (!prev || !prev.date) return "";
+    const d = prev.date.toDate();
+    d.setDate(d.getDate() - 2);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  const nextMatchup = () =>
+    matchups
+      .filter((m) => m.status === "scheduled" && (m.homeUid === currentUser.uid || m.awayUid === currentUser.uid))
+      .sort((a, b) => a.date.toMillis() - b.date.toMillis())[0];
+
+  // Only loads training back to what the next-matchup card shows, not the
+  // whole season.
+  let trainingLogFrom = null;
+  const syncTrainingLog = () => {
+    const upcoming = currentUser && nextMatchup();
+    if (!upcoming) return;
+    const from = [upcoming.homeUid, upcoming.awayUid].map((uid) => trainingStartKey(uid, upcoming)).sort()[0];
+    if (trainingLogFrom !== null && from >= trainingLogFrom) return;
+    trainingLogFrom = from;
+    if (unsubscribeTrainingLog) unsubscribeTrainingLog();
+    unsubscribeTrainingLog = db
+      .collection("trainingLog")
+      .where("date", ">=", from)
+      .onSnapshot(
+        (snapshot) => {
+          trainingLog = snapshot.docs.map((doc) => doc.data());
+          renderAll();
+        },
+        (error) => window.leagueLoadError?.(error)
+      );
+  };
+
   const subscribe = () => {
     [unsubscribeTeams, unsubscribeMatchups, unsubscribeSeason, unsubscribeTodayLog, unsubscribeTrainingLog, unsubscribeTrades].forEach(
       (unsubscribe) => unsubscribe && unsubscribe()
     );
     unsubscribeTeams = unsubscribeMatchups = unsubscribeSeason = unsubscribeTodayLog = unsubscribeTrainingLog = unsubscribeTrades = null;
+    trainingLogFrom = null;
     todayLog = null;
 
     if (!currentUser) {
@@ -1227,14 +1264,7 @@
     unsubscribeMatchups = db.collection("matchups").onSnapshot(
       (snapshot) => {
         matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-        renderAll();
-      },
-      (error) => window.leagueLoadError?.(error)
-    );
-
-    unsubscribeTrainingLog = db.collection("trainingLog").onSnapshot(
-      (snapshot) => {
-        trainingLog = snapshot.docs.map((doc) => doc.data());
+        syncTrainingLog();
         renderAll();
       },
       (error) => window.leagueLoadError?.(error)

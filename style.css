@@ -38,7 +38,7 @@ body[data-page="home"]::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-image: url("assets/rose-arena-bg.png");
+  background-image: url("assets/rose-arena-bg.webp");
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;

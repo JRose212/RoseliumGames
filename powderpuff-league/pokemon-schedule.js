@@ -978,7 +978,16 @@
     return csv;
   };
 
-  const exportMatchupCsv = (matchup) => {
+  const exportMatchupCsv = async (matchup) => {
+    // The page only keeps recent training loaded, but the export has season
+    // totals - so get the full log first, and never export a partial one.
+    try {
+      const snapshot = await db.collection("trainingLog").get({ source: "server" });
+      trainingLog = snapshot.docs.map((doc) => doc.data());
+    } catch (error) {
+      window.alert(`Export failed: ${error.message}`);
+      return;
+    }
     let csv = "";
     csv += csvRow(["Matchup", `Week ${matchup.week} - ${formatMatchupDate(matchup.date)}`]);
     csv += csvRow(["Home Team", teamName(matchup.homeUid)]);
@@ -1316,6 +1325,7 @@
     weeksEl.querySelectorAll(".week-collapse").forEach((detailsEl) => {
       detailsEl.addEventListener("toggle", () => {
         weekOpenOverrides.set(Number(detailsEl.dataset.week), detailsEl.open);
+        syncTrainingLog();
       });
     });
     weeksEl.querySelectorAll(".matchup-expand").forEach((detailsEl) => {
@@ -1516,6 +1526,45 @@
     if (isAdmin()) renderThanksgivingOptions();
   };
 
+  // Earliest training date that can count toward this game: the team's
+  // previous game (or when its result went in), minus two days so time zones can't clip anything.
+  // "" (sorts before every date) means no previous game, so load it all.
+  const trainingStartKey = (uid, matchup) => {
+    const prev = previousMatchupFor(uid, matchup);
+    if (!prev || !prev.date) return "";
+    const d = new Date(Math.min(prev.date.toMillis(), prev.finalizedAt ? prev.finalizedAt.toMillis() : Infinity));
+    d.setDate(d.getDate() - 2);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  // Only loads training back to what the open weeks (and the bracket) show,
+  // not the whole season. Opening an older week widens it.
+  let unsubscribeTrainingLog = null;
+  let trainingLogFrom = null;
+  const syncTrainingLog = () => {
+    if (!currentUser || !matchups.length) return;
+    const currentWeek = currentWeekForDisplay();
+    const isShown = (m) =>
+      m.round !== "regular" || (weekOpenOverrides.has(m.week) ? weekOpenOverrides.get(m.week) : m.week === currentWeek);
+    const from = matchups
+      .filter((m) => m.date && !isExhibition(m) && isShown(m))
+      .flatMap((m) => [m.homeUid, m.awayUid].filter(Boolean).map((uid) => trainingStartKey(uid, m)))
+      .sort()[0];
+    if (from === undefined || (trainingLogFrom !== null && from >= trainingLogFrom)) return;
+    trainingLogFrom = from;
+    if (unsubscribeTrainingLog) unsubscribeTrainingLog();
+    unsubscribeTrainingLog = db
+      .collection("trainingLog")
+      .where("date", ">=", from)
+      .onSnapshot(
+        (snapshot) => {
+          trainingLog = snapshot.docs.map((doc) => doc.data());
+          renderAll();
+        },
+        (error) => window.leagueLoadError?.(error)
+      );
+  };
+
   const subscribe = () => {
     unsubscribers.forEach((u) => u());
     unsubscribers = [];
@@ -1553,16 +1602,16 @@
       }, (error) => window.leagueLoadError?.(error))
     );
 
-    unsubscribers.push(
-      db.collection("trainingLog").onSnapshot((snapshot) => {
-        trainingLog = snapshot.docs.map((doc) => doc.data());
-        renderAll();
-      }, (error) => window.leagueLoadError?.(error))
-    );
+    unsubscribers.push(() => {
+      if (unsubscribeTrainingLog) unsubscribeTrainingLog();
+      unsubscribeTrainingLog = null;
+      trainingLogFrom = null;
+    });
 
     unsubscribers.push(
       db.collection("matchups").onSnapshot((snapshot) => {
         matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        syncTrainingLog();
         updateGenerateCardVisibility();
         renderAll();
       }, (error) => window.leagueLoadError?.(error))
