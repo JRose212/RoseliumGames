@@ -154,7 +154,7 @@
     return new Set(ids);
   };
 
-  // Base stat totals and weights for every Pokemon, keyed by id - used only
+  // Base stat totals, speeds and weights for every Pokemon, keyed by id - used only
   // to sort the grid (admin-only, never displayed). PokeAPI has no bulk stats
   // endpoint, so the first load fetches each Pokemon (a few at a time) and
   // caches the whole map; after that it's instant until the cache expires.
@@ -165,8 +165,9 @@
     if (bstById) return Promise.resolve(bstById);
     if (bstLoading) return bstLoading;
     bstLoading = (async () => {
-      // v2: values are { bst, weightKg } instead of a bare BST number.
-      const cacheKey = "pokedex:bst:v2";
+      // v3: values are { bst, speed, weightKg } - bumped so caches from before
+      // speed existed get refetched.
+      const cacheKey = "pokedex:bst:v3";
       const cached = readCache(cacheKey, detailTtl) || {};
       const map = new Map(Object.entries(cached).map(([id, stats]) => [Number(id), stats]));
       const missing = ids.filter((id) => !map.has(id));
@@ -181,6 +182,7 @@
               const payload = await response.json();
               map.set(id, {
                 bst: (payload.stats || []).reduce((total, s) => total + (s.base_stat || 0), 0),
+                speed: (payload.stats || []).find((s) => s.stat.name === "speed")?.base_stat,
                 weightKg: payload.weight / 10,
               });
             }
@@ -622,7 +624,7 @@
     const sort = isAdminView() ? sortEl.value : "";
     if (sort && bstById) {
       const [field, order] = sort.split("-");
-      const key = field === "weight" ? "weightKg" : "bst";
+      const key = field === "weight" ? "weightKg" : field;
       const direction = order === "asc" ? 1 : -1;
       filtered = [...filtered].sort((a, b) => {
         const left = bstById.get(a.id)?.[key];
