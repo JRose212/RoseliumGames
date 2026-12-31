@@ -3052,6 +3052,17 @@ body[data-page^="pokemon-"] .jump-nav a.challenge-nav--glow {
   max-width: 560px;
 }
 
+.announcement-sprites {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.announcement-sprites img {
+  image-rendering: pixelated;
+}
+
 .announcement-kicker {
   margin: 0 0 0.35rem;
   color: var(--accent-strong);

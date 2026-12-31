@@ -106,6 +106,12 @@
   let teamNames = {};
   let lastMessages = [];
 
+  const announcementSprites = `
+    <div class="announcement-sprites">
+      <img src="assets/announcement-oak.png" alt="Professor Oak" width="80" height="80" />
+      <img src="assets/announcement-klinklang.gif" alt="Klinklang" width="70" height="58" />
+    </div>`;
+
   const renderMessages = (messages) => {
     lastMessages = messages;
     if (clearSystemBtn) clearSystemBtn.hidden = !isAdmin();
@@ -118,6 +124,7 @@
         if (m.system) {
           return `
             <div class="chat-message chat-message--system">
+              ${m.announcement ? announcementSprites : ""}
               <p class="chat-message-text">${escapeHtml(m.text)}</p>
               <span class="chat-message-time">${formatTime(m.createdAt)}</span>
               ${isAdmin() ? `<button type="button" class="chat-delete-btn" data-id="${m.id}" title="Delete message">✕</button>` : ""}
@@ -402,8 +409,24 @@
   // users/{uid} doc (seenAnnouncements.{id}), so it's once per manager
   // across every device, not once per browser. It's marked seen as soon as
   // it's shown, so it never comes back. For a future announcement, change
-  // the id and the text.
-  const ANNOUNCEMENT_ID = "playerEvalLaunch";
+  // the id and the text (popup below, chat version here).
+  //
+  // The chat version is posted once, by the admin's browser, the first time
+  // the admin opens a page after the announcement goes live. The fixed doc
+  // id means it can't be posted twice.
+  const ANNOUNCEMENT_ID = "resultsEngineRefresh";
+  const ANNOUNCEMENT_CHAT_TEXT =
+    "⚙️ League maintenance: the results engine has been refreshed! Over time, AI results tend to reference their own past results instead of treating each matchup completely fresh. If some of your players had the same or generic statlines in back-to-back games, especially in challenges, that's why. Matchups with a clear winner won't change much, but closer games now have more fresh variance based on the matchup itself. Keep an eye on this week's and next week's results - they may be a bit more robust!";
+
+  const postAnnouncementToChat = () =>
+    db.collection("chatMessages").doc(`announcement-${ANNOUNCEMENT_ID}`).set({
+      uid: auth.currentUser.uid,
+      system: true,
+      announcement: true,
+      text: ANNOUNCEMENT_CHAT_TEXT,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+
   let announcementCheckedFor = null;
 
   const showAnnouncement = (uid) => {
@@ -412,32 +435,33 @@
     const userRef = db.collection("users").doc(uid);
     Promise.all([userRef.get(), db.collection("teams").doc(uid).get()])
       .then(([userDoc, teamDoc]) => {
-        if (!teamDoc.exists) return; // managers only
+        if (!teamDoc.exists && !isRealAdmin()) return; // managers only
         const seen = (userDoc.exists && userDoc.data().seenAnnouncements) || {};
         if (seen[ANNOUNCEMENT_ID]) return;
-        userRef
-          .set({ seenAnnouncements: { [ANNOUNCEMENT_ID]: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true })
-          .catch(() => {});
-        if (document.body.dataset.page === "pokemon-myteam") return; // already here
+        // The admin is only marked seen once the chat post goes through, so a
+        // failed post retries on their next page load.
+        (isRealAdmin() ? postAnnouncementToChat() : Promise.resolve())
+          .then(() => userRef.set({ seenAnnouncements: { [ANNOUNCEMENT_ID]: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true }))
+          .catch((error) => console.error("Announcement:", error));
 
         const modal = document.createElement("div");
         modal.className = "slot-picker-modal";
         modal.innerHTML = `
           <div class="card slot-picker-panel announcement-panel" role="dialog" aria-modal="true" aria-labelledby="announcement-title">
             <button type="button" class="poke-detail-close-btn" data-close aria-label="Close">✕</button>
-            <p class="announcement-kicker">New in Fantasy Pokéball</p>
-            <h2 id="announcement-title">🔍 Player Evaluations</h2>
-            <p>Scouting write-ups are now available right in your browser - no more waiting on a hand-typed report. Request one for any player on your roster from the <strong>My Team</strong> page.</p>
+            ${announcementSprites}
+            <p class="announcement-kicker">League Maintenance</p>
+            <h2 id="announcement-title">⚙️ The Results Engine Got a Refresh</h2>
+            <p>Hello there, Coach! Klinklang and I have been under the hood of the results engine, and its protocol has been refreshed and updated.</p>
+            <p><strong>Why?</strong> Over time, AI results tend to reference their own past results instead of treating each matchup completely fresh. If you noticed some of your players with the same or generic statlines in consecutive games, especially in challenges, that's why.</p>
+            <p><strong>What to expect:</strong></p>
             <ul class="announcement-list">
-              <li>Every team has <strong>one evaluation</strong> left to use between now and the playoffs.</li>
-              <li>Pick a starter or a bench player - you'll get a full scouting breakdown: grades, stats vs. the league, and an ideal-slot recommendation.</li>
-              <li>Once you send a request, it can't be changed to a different Pokémon, so choose who you want scouted.</li>
-              <li>Evaluations close once the playoffs begin, so use yours before then.</li>
+              <li>Matchups with a <strong>clear winner</strong> won't see a major change.</li>
+              <li><strong>Closer games</strong> now have more fresh variance, based on the matchup itself.</li>
             </ul>
-            <p>Curious how your guy stacks up? Go request one.</p>
+            <p>Keep an eye on this week's and next week's results, as they may be a bit more robust!</p>
             <div class="challenge-modal-actions">
-              <a class="btn" href="pokemon-myteam.html">Try It Out</a>
-              <button type="button" class="btn btn-secondary" data-close>Maybe Later</button>
+              <button type="button" class="btn" data-close>Got It</button>
             </div>
           </div>`;
         const close = () => modal.remove();
