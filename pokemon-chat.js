@@ -249,7 +249,7 @@
         teamNames = teams;
         if (lastMessages.length) renderMessages(lastMessages);
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribe = db
@@ -258,6 +258,7 @@
       .limit(200)
       .onSnapshot(
         (snapshot) => {
+          if (window.leagueNotLoaded?.(snapshot)) return;
           const messages = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })).reverse();
           const latest = messages[messages.length - 1];
           if (latest && latest.createdAt) latestMessageAtMs = latest.createdAt.toMillis();
@@ -371,7 +372,7 @@
             lastSeenMs = toMs(doc.exists && doc.data().challengesLastSeenAt);
             recompute();
           },
-          () => {}
+          (error) => window.leagueLoadError?.(error)
         ),
       db
         .collection("challenges")
@@ -381,7 +382,7 @@
             sent = snapshot.docs.map((doc) => doc.data());
             recompute();
           },
-          () => {}
+          (error) => window.leagueLoadError?.(error)
         ),
       db
         .collection("challenges")
@@ -391,7 +392,7 @@
             received = snapshot.docs.map((doc) => doc.data());
             recompute();
           },
-          () => {}
+          (error) => window.leagueLoadError?.(error)
         )
     );
   };

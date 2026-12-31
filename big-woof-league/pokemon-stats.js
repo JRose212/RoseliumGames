@@ -552,7 +552,11 @@
     playerStatsEmptyEl.hidden = visibleRows.length > 0;
   };
 
+  // Other listeners can trigger a render first - stay on "Loading…"
+  // until the real data has arrived.
+  let boxScoresLoaded = false;
   const renderStats = () => {
+    if (!boxScoresLoaded) return;
     renderLeaderboards();
     renderPlayerStats();
   };
@@ -672,7 +676,7 @@
         teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
         renderStats();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeMatchups = db.collection("matchups").onSnapshot(
@@ -680,15 +684,17 @@
         matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         renderStats();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeBoxScores = db.collection("boxScores").onSnapshot(
       (snapshot) => {
+        if (window.leagueNotLoaded?.(snapshot)) return;
+        boxScoresLoaded = true;
         boxScoresByMatchupId = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
         renderStats();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
   };
 

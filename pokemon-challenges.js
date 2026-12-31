@@ -390,8 +390,11 @@
     });
   };
 
+  // Other listeners can trigger a render first - stay on "Loading…"
+  // until the real data has arrived.
+  let teamsLoaded = false;
   const renderAll = () => {
-    if (!currentUser) return;
+    if (!currentUser || !teamsLoaded) return;
     statusEl.hidden = true;
     renderOpponents();
     renderIncoming();
@@ -941,6 +944,8 @@
     unsubscribers.push(
       db.collection("teams").onSnapshot(
         (snapshot) => {
+          if (window.leagueNotLoaded?.(snapshot)) return;
+          teamsLoaded = true;
           teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
           renderAll();
           markSeen();
@@ -958,7 +963,7 @@
           matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       )
     );
     unsubscribers.push(
@@ -987,7 +992,7 @@
           // it would snap the choice back to "Your current roster".
           if (lineupModalEl.hidden) renderPresetOptions();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       )
     );
   });

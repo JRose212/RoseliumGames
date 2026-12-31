@@ -764,6 +764,7 @@
 
     unsubscribeTeams = db.collection("teams").onSnapshot(
       (snapshot) => {
+        if (window.leagueNotLoaded?.(snapshot)) return;
         teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
         const myTeam = teamsByUid.get(currentUser.uid);
         if (!myTeam) {
@@ -796,7 +797,7 @@
       .onSnapshot((doc) => {
         leagueSettings = doc.exists ? doc.data() : null;
         render();
-      }, () => {});
+      }, (error) => window.leagueLoadError?.(error));
 
     unsubscribeLineups = lineupsDocRef().onSnapshot(
       (doc) => {
@@ -819,7 +820,7 @@
           .filter((m) => m.round !== "exhibition" && m.special !== "thanksgiving");
         render();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
   };
 

@@ -20,6 +20,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
     <script src="functions/shared/boxScoreValidator.js"></script>
     <script src="functions/shared/resultCore.js"></script>
+    <script src="connection-status.js" defer></script>
     <script src="pokemon-schedule.js" defer></script>
     <script src="pokemon-admin-toggle.js" defer></script>
     <script src="pokemon-chat.js" defer></script>
@@ -272,7 +273,7 @@
       <p class="status">Loading chat…</p>
     </div>
     <form class="chat-input-row" id="chat-form">
-      <input type="text" id="chat-input" placeholder="Sign in to chat…" maxlength="500" disabled />
+      <input type="text" id="chat-input" placeholder="Checking your sign-in…" maxlength="500" disabled />
       <button type="submit" class="btn" id="chat-send-btn" disabled>Send</button>
     </form>
     <p class="status" id="chat-status" hidden></p>

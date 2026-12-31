@@ -74,7 +74,7 @@
       .collection("broadcasts")
       .onSnapshot(
         (snapshot) => render(snapshot.docs.map((doc) => doc.data())),
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
   }, 0);
 })();
@@ -378,7 +378,11 @@
       .join("");
   };
 
+  // Other listeners can trigger a render first - stay on "Loading…"
+  // until the real data has arrived.
+  let teamsLoaded = false;
   const renderStatus = () => {
+    if (!teamsLoaded) return;
     const count = latestTeams.length;
     const teamsText = `${count} team${count === 1 ? "" : "s"} signed up`;
     let summary;
@@ -531,10 +535,11 @@
         .collection("teams")
         .doc(auth.currentUser.uid)
         .onSnapshot((doc) => {
+          if (window.leagueNotLoaded?.(doc)) return;
           myTeam = doc.exists ? doc.data() : null;
           if (!doc.exists) ensureMyTeam();
           rerenderMe();
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
     );
 
     unsubscribers.push(
@@ -543,8 +548,10 @@
         .orderBy("createdAt")
         .onSnapshot(
           (snapshot) => {
+            if (window.leagueNotLoaded?.(snapshot)) return;
             // Hidden teams (admin-only toggle, Rosters page) stay out of the
             // manager list and the headcount.
+            teamsLoaded = true;
             latestTeams = snapshot.docs.map((doc) => ({ uid: doc.id, ...doc.data() })).filter((team) => !team.hidden);
             renderManagerList();
             renderStatus();
@@ -562,7 +569,7 @@
         .onSnapshot((doc) => {
           latestSettings = doc.exists ? doc.data() : null;
           renderStatus();
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
     );
 
     unsubscribers.push(
@@ -573,7 +580,7 @@
           latestSeasonState = doc.exists ? doc.data() : null;
           renderStatus();
           rerenderMe();
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
     );
   };
 

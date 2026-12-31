@@ -345,7 +345,7 @@
           snapshot.forEach((doc) => draftedMap.set(Number(doc.id), doc.data()));
           applyDraftedOverlay();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
 
       unsubscribeTeam = db
@@ -356,7 +356,7 @@
             myTeam = doc.exists ? doc.data() : null;
             applyDraftedOverlay();
           },
-          () => {}
+          (error) => window.leagueLoadError?.(error)
         );
 
       unsubscribeSeason = db
@@ -367,7 +367,7 @@
             seasonState = doc.exists ? doc.data() : null;
             applyDraftedOverlay();
           },
-          () => {}
+          (error) => window.leagueLoadError?.(error)
         );
 
       unsubscribeMatchups = db.collection("matchups").onSnapshot(
@@ -375,7 +375,7 @@
           matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
           applyDraftedOverlay();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
     });
   }

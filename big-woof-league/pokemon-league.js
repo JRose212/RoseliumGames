@@ -74,7 +74,7 @@
       .collection("broadcasts")
       .onSnapshot(
         (snapshot) => render(snapshot.docs.map((doc) => doc.data())),
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
   }, 0);
 })();
@@ -557,10 +557,11 @@
       .doc(auth.currentUser.uid)
       .onSnapshot(
         (doc) => {
+          if (window.leagueNotLoaded?.(doc)) return;
           myTeam = doc.exists ? doc.data() : null;
           if (auth.currentUser) renderSignedIn(auth.currentUser);
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
 
     unsubscribeTeams = db
@@ -568,6 +569,7 @@
       .orderBy("createdAt")
       .onSnapshot(
         (snapshot) => {
+          if (window.leagueNotLoaded?.(snapshot)) return;
           // Hidden teams (admin-only toggle, Rosters page) stay out of the
           // manager list, the Start Draft headcount, and the draft itself.
           latestTeams = snapshot.docs.map((doc) => ({ uid: doc.id, ...doc.data() })).filter((team) => !team.hidden);
@@ -585,6 +587,7 @@
       .doc("current")
       .onSnapshot(
         (doc) => {
+          if (window.leagueNotLoaded?.(doc)) return;
           latestDraftState = doc.exists ? doc.data() : null;
           if (!latestDraftState) {
             statusSummaryEl.textContent = "Draft state has not been set up yet.";

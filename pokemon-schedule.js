@@ -45,7 +45,7 @@
       .collection("broadcasts")
       .onSnapshot(
         (snapshot) => render(snapshot.docs.map((doc) => doc.data())),
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
   }, 0);
 })();
@@ -2160,7 +2160,7 @@
         teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
         renderAll();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeTrainingLog = db.collection("trainingLog").onSnapshot(
@@ -2168,7 +2168,7 @@
         trainingLog = snapshot.docs.map((doc) => doc.data());
         renderAll();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeMatchups = db.collection("matchups").onSnapshot(
@@ -2177,7 +2177,7 @@
         updateGenerateCardVisibility();
         renderAll();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeBoxScores = db.collection("boxScores").onSnapshot(
@@ -2185,7 +2185,7 @@
         boxScoresByMatchupId = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
         renderAll();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeSeason = db
@@ -2198,7 +2198,7 @@
           if (generateBtnEl) generateBtnEl.textContent = seasonState ? "Regenerate Schedule" : "Generate Schedule";
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
   };
 

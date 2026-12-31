@@ -1417,7 +1417,7 @@
           evalRequest = doc.exists ? doc.data() : null;
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
 
     unsubscribeTodayLog = db
@@ -1428,13 +1428,16 @@
           todayLog = doc.exists ? doc.data() : null;
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
 
-    statusEl.hidden = true;
+    statusEl.hidden = false;
+    statusEl.className = "status";
+    statusEl.textContent = "Loading your team…";
 
     unsubscribeTeams = db.collection("teams").onSnapshot(
       (snapshot) => {
+        if (window.leagueNotLoaded?.(snapshot)) return;
         teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
         if (!teamsByUid.has(currentUser.uid)) {
           statusEl.hidden = false;
@@ -1459,7 +1462,7 @@
         matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         renderAll();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeTrainingLog = db.collection("trainingLog").onSnapshot(
@@ -1467,7 +1470,7 @@
         trainingLog = snapshot.docs.map((doc) => doc.data());
         renderAll();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeTrades = db
@@ -1476,7 +1479,7 @@
       .onSnapshot((snapshot) => {
         pendingTrades = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         renderAll();
-      }, () => {});
+      }, (error) => window.leagueLoadError?.(error));
 
     unsubscribeSeason = db
       .collection("seasonState")
@@ -1487,7 +1490,7 @@
           currentWeek = seasonState ? seasonState.currentWeek ?? null : null;
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
   };
 

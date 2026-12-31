@@ -999,7 +999,7 @@
           renderRankingsList();
           applyRankingPickableState();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
 
     unsubscribeTeams = db.collection("teams").onSnapshot(
@@ -1008,7 +1008,7 @@
         renderTurnTracker();
         applyPickableState();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeDrafted = db.collection("draftedPokemon").onSnapshot(
@@ -1018,7 +1018,7 @@
         applyPickableState();
         pruneMyRankings();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeDraftState = db
@@ -1026,6 +1026,7 @@
       .doc("current")
       .onSnapshot(
         (doc) => {
+          if (window.leagueNotLoaded?.(doc)) return;
           draftState = doc.exists ? doc.data() : null;
           const active = draftState && draftState.status !== "pending";
           searchCardEl.hidden = !active;

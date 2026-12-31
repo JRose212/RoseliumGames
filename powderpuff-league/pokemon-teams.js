@@ -419,7 +419,11 @@
             </li>`;
   };
 
+  // Other listeners can trigger a render first - stay on "Loading…"
+  // until the real data has arrived.
+  let teamsLoaded = false;
   const renderTeams = (teams) => {
+    if (!teamsLoaded) return;
     const isAdminViewer = isAdmin();
     // Hidden teams (admin-only toggle) stay off everyone else's view - the
     // admin still sees them here, badged, to be able to unhide later.
@@ -532,6 +536,8 @@
         .orderBy("createdAt")
         .onSnapshot(
           (snapshot) => {
+            if (window.leagueNotLoaded?.(snapshot)) return;
+            teamsLoaded = true;
             latestTeams = snapshot.docs.map((doc) => ({ uid: doc.id, ...doc.data() }));
             renderTeams(latestTeams);
           },
@@ -550,7 +556,7 @@
         .onSnapshot((doc) => {
           leagueSettings = doc.exists ? doc.data() : null;
           renderTeams(latestTeams);
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
     );
 
     if (isAdmin()) {
@@ -561,12 +567,12 @@
           matchups = snapshot.docs
             .map((doc) => ({ id: doc.id, ...doc.data() }))
             .filter((m) => m.round !== "exhibition" && m.special !== "thanksgiving");
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
       );
       unsubscribers.push(
         db.collection("trainingLog").onSnapshot((snapshot) => {
           trainingLog = snapshot.docs.map((doc) => doc.data());
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
       );
     }
   };

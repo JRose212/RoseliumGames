@@ -498,7 +498,11 @@
             </li>`;
   };
 
+  // Other listeners can trigger a render first - stay on "Loading…"
+  // until the real data has arrived.
+  let teamsLoaded = false;
   const renderTeams = (teams) => {
+    if (!teamsLoaded) return;
     const isAdminViewer = isAdmin();
     // Hidden teams (admin-only toggle) stay off everyone else's view -
     // the admin still sees them here, badged, to be able to unhide later.
@@ -886,6 +890,8 @@
       .orderBy("createdAt")
       .onSnapshot(
         (snapshot) => {
+          if (window.leagueNotLoaded?.(snapshot)) return;
+          teamsLoaded = true;
           latestTeams = snapshot.docs.map((doc) => ({ uid: doc.id, ...doc.data() }));
           renderTeams(latestTeams);
         },
@@ -901,7 +907,7 @@
         draftedMap = new Map();
         snapshot.forEach((doc) => draftedMap.set(Number(doc.id), doc.data()));
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
 
     unsubscribeSeason = db
@@ -913,7 +919,7 @@
           currentWeek = seasonState ? seasonState.currentWeek ?? null : null;
           renderTeams(latestTeams);
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
 
     unsubscribeDraftState = db
@@ -924,7 +930,7 @@
           draftState = doc.exists ? doc.data() : null;
           renderTeams(latestTeams);
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       );
 
     // matchups is needed by everyone now (trade eligibility), not just the
@@ -932,12 +938,12 @@
     unsubscribeMatchups = db.collection("matchups").onSnapshot((snapshot) => {
       matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
       renderTeams(latestTeams);
-    }, () => {});
+    }, (error) => window.leagueLoadError?.(error));
 
     if (isAdmin()) {
       unsubscribeTrainingLog = db.collection("trainingLog").onSnapshot((snapshot) => {
         trainingLog = snapshot.docs.map((doc) => doc.data());
-      }, () => {});
+      }, (error) => window.leagueLoadError?.(error));
     }
 
     unsubscribeTrades = db
@@ -946,7 +952,7 @@
       .onSnapshot((snapshot) => {
         pendingTrades = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         renderTeams(latestTeams);
-      }, () => {});
+      }, (error) => window.leagueLoadError?.(error));
   };
 
   auth.onAuthStateChanged((user) => {

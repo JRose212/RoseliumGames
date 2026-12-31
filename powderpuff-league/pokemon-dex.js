@@ -237,7 +237,7 @@
           .onSnapshot((doc) => {
             myTeam = doc.exists ? doc.data() : null;
             applyOverlay();
-          }, () => {})
+          }, (error) => window.leagueLoadError?.(error))
       );
 
       unsubscribers.push(
@@ -249,7 +249,7 @@
             // The playable filter depends on this, so re-filter too.
             if (playableFilterEl && playableFilterEl.value) applySearch();
             else applyOverlay();
-          }, () => {})
+          }, (error) => window.leagueLoadError?.(error))
       );
     });
   }

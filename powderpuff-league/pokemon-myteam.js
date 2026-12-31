@@ -1133,7 +1133,9 @@
       return;
     }
 
-    statusEl.hidden = true;
+    statusEl.hidden = false;
+    statusEl.className = "status";
+    statusEl.textContent = "Loading your team…";
 
     unsubscribers.push(
       db
@@ -1142,12 +1144,13 @@
         .onSnapshot((doc) => {
           todayLog = doc.exists ? doc.data() : null;
           renderAll();
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
     );
 
     unsubscribers.push(
       db.collection("teams").onSnapshot(
         (snapshot) => {
+          if (window.leagueNotLoaded?.(snapshot)) return;
           teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
           if (!teamsByUid.has(currentUser.uid)) {
             statusEl.hidden = false;
@@ -1176,14 +1179,14 @@
           .map((doc) => ({ id: doc.id, ...doc.data() }))
           .filter((m) => m.round !== "exhibition" && m.special !== "thanksgiving");
         renderAll();
-      }, () => {})
+      }, (error) => window.leagueLoadError?.(error))
     );
 
     unsubscribers.push(
       db.collection("trainingLog").onSnapshot((snapshot) => {
         trainingLog = snapshot.docs.map((doc) => doc.data());
         renderAll();
-      }, () => {})
+      }, (error) => window.leagueLoadError?.(error))
     );
 
     unsubscribers.push(
@@ -1193,7 +1196,7 @@
         .onSnapshot((doc) => {
           leagueSettings = doc.exists ? doc.data() : null;
           renderAll();
-        }, () => {})
+        }, (error) => window.leagueLoadError?.(error))
     );
   };
 

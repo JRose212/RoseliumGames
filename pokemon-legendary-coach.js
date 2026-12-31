@@ -268,21 +268,21 @@
           teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       ),
       db.collection("seasonState").doc("current").onSnapshot(
         (doc) => {
           seasonState = doc.exists ? doc.data() : null;
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       ),
       db.collection("legendaryCoachDraft").doc("current").onSnapshot(
         (doc) => {
           draftResult = doc.exists ? doc.data() : null;
           renderAll();
         },
-        () => {}
+        (error) => window.leagueLoadError?.(error)
       )
     );
 
@@ -293,7 +293,7 @@
             myRanking = normalizeRanking(doc.exists ? doc.data().rankedIds : null);
             renderRanking();
           },
-          () => {}
+          (error) => window.leagueLoadError?.(error)
         )
       );
     }

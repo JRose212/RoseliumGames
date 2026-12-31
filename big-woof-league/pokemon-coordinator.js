@@ -726,6 +726,7 @@
 
     unsubscribeTeams = db.collection("teams").onSnapshot(
       (snapshot) => {
+        if (window.leagueNotLoaded?.(snapshot)) return;
         teamsByUid = new Map(snapshot.docs.map((doc) => [doc.id, doc.data()]));
         const myTeam = teamsByUid.get(currentUser.uid);
         if (!myTeam) {
@@ -769,7 +770,7 @@
         matchups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
         render();
       },
-      () => {}
+      (error) => window.leagueLoadError?.(error)
     );
   };
 
