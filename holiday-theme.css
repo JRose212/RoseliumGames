@@ -251,7 +251,7 @@
   }
 }
 
-/* New Year's confetti and fireworks canvas (drawn by holiday-theme.js) -
+/* New Year's fireworks canvas (drawn by holiday-theme.js) -
    same layering as .holiday-drift above. */
 .holiday-party {
   position: fixed;

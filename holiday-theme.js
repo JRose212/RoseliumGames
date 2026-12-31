@@ -1,7 +1,7 @@
 // Holiday themes for every league page (Pokeball, Big Woof, Powderpuff).
 // Purely additive: on a US holiday it sets data-holiday on <html> and adds
 // a header stripe, a greeting banner, a small emoji on the league badge and
-// a few drifting emoji (New Year's gets confetti and fireworks instead) - the league's own theme stays as it is. It only
+// a few drifting emoji (New Year's gets fireworks instead) - the league's own theme stays as it is. It only
 // applies on the holiday itself (viewer's local date) and an open tab
 // switches over at midnight, so the next day everything is back to normal.
 //
@@ -126,11 +126,10 @@
     return el;
   };
 
-  // New Year's (Eve and Day) swaps the drifting emoji for confetti shot in
-  // from both sides of the screen, plus the occasional firework rising from
-  // the bottom and bursting at a random height. Drawn on one canvas that
-  // only animates while something is on screen, and stops for good once the
-  // canvas is removed (see clear()).
+  // New Year's (Eve and Day) swaps the drifting emoji for the occasional
+  // firework rising from the bottom and bursting at a random height. Drawn
+  // on one canvas that only animates while something is on screen, and stops
+  // for good once the canvas is removed (see clear()).
   const startNewYearsParty = (canvas) => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -139,7 +138,6 @@
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
     let width = 0;
     let height = 0;
-    let confetti = [];
     let rockets = [];
     let sparks = [];
     let running = false;
@@ -152,29 +150,6 @@
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    };
-
-    const shootConfetti = () => {
-      const count = width < 700 ? 22 : 45;
-      const y = height * rand(0.45, 0.75);
-      [1, -1].forEach((direction) => {
-        for (let i = 0; i < count; i++) {
-          confetti.push({
-            x: direction === 1 ? -8 : width + 8,
-            y: y + rand(-10, 10),
-            vx: direction * width * rand(0.12, 0.95),
-            vy: -height * rand(0.45, 1.25),
-            size: rand(3.5, 6.5),
-            angle: rand(0, Math.PI * 2),
-            spin: rand(-7, 7),
-            flip: rand(0, Math.PI * 2),
-            flipSpeed: rand(5, 11),
-            color: pick(colors),
-            age: 0,
-            life: rand(3.2, 5),
-          });
-        }
-      });
     };
 
     const launchFirework = () => {
@@ -207,18 +182,6 @@
     };
 
     const step = (dt) => {
-      confetti.forEach((c) => {
-        c.age += dt;
-        const drag = Math.exp(-1.7 * dt);
-        c.vx *= drag;
-        c.vy = c.vy * drag + 380 * dt;
-        c.x += c.vx * dt;
-        c.y += c.vy * dt;
-        c.angle += c.spin * dt;
-        c.flip += c.flipSpeed * dt;
-      });
-      confetti = confetti.filter((c) => c.age < c.life && c.y < height + 20);
-
       rockets.forEach((r) => {
         r.age += dt;
         if (r.age >= r.life) explode(r.x + r.drift, r.targetY, r.color);
@@ -239,17 +202,6 @@
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = "round";
-
-      confetti.forEach((c) => {
-        ctx.save();
-        ctx.globalAlpha = 0.85 * Math.min(1, c.life - c.age);
-        ctx.translate(c.x, c.y);
-        ctx.rotate(c.angle);
-        ctx.scale(1, Math.cos(c.flip)); // tumbling paper
-        ctx.fillStyle = c.color;
-        ctx.fillRect(-c.size / 2, -c.size * 0.3, c.size, c.size * 0.6);
-        ctx.restore();
-      });
 
       rockets.forEach((r) => {
         const at = (age) => {
@@ -283,7 +235,7 @@
       step(Math.min((now - last) / 1000, 0.05));
       last = now;
       draw();
-      running = confetti.length + rockets.length + sparks.length > 0;
+      running = rockets.length + sparks.length > 0;
       if (running) requestAnimationFrame(frame);
     };
 
@@ -311,7 +263,6 @@
       else window.removeEventListener("resize", onResize);
     };
     window.addEventListener("resize", onResize);
-    repeat(shootConfetti, 600, 30000, 30000);
     repeat(launchFirework, 2200, 4000, 9000);
   };
 
