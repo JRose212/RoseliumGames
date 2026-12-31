@@ -164,7 +164,7 @@
             y: y + rand(-10, 10),
             vx: direction * width * rand(0.12, 0.95),
             vy: -height * rand(0.45, 1.25),
-            size: rand(7, 13),
+            size: rand(3.5, 6.5),
             angle: rand(0, Math.PI * 2),
             spin: rand(-7, 7),
             flip: rand(0, Math.PI * 2),
@@ -311,7 +311,7 @@
       else window.removeEventListener("resize", onResize);
     };
     window.addEventListener("resize", onResize);
-    repeat(shootConfetti, 600, 6000, 10000);
+    repeat(shootConfetti, 600, 30000, 30000);
     repeat(launchFirework, 2200, 4000, 9000);
   };
 
