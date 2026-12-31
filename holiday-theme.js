@@ -1,7 +1,7 @@
 // Holiday themes for every league page (Pokeball, Big Woof, Powderpuff).
 // Purely additive: on a US holiday it sets data-holiday on <html> and adds
 // a header stripe, a greeting banner, a small emoji on the league badge and
-// a few drifting emoji - the league's own theme stays as it is. It only
+// a few drifting emoji (New Year's gets confetti and fireworks instead) - the league's own theme stays as it is. It only
 // applies on the holiday itself (viewer's local date) and an open tab
 // switches over at midnight, so the next day everything is back to normal.
 //
@@ -126,6 +126,195 @@
     return el;
   };
 
+  // New Year's (Eve and Day) swaps the drifting emoji for confetti shot in
+  // from both sides of the screen, plus the occasional firework rising from
+  // the bottom and bursting at a random height. Drawn on one canvas that
+  // only animates while something is on screen, and stops for good once the
+  // canvas is removed (see clear()).
+  const startNewYearsParty = (canvas) => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const colors = ["#f5c542", "#ff5d8f", "#4dc3ff", "#8a5cf6", "#5be49b", "#ff8a3d"];
+    const rand = (min, max) => min + Math.random() * (max - min);
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    let width = 0;
+    let height = 0;
+    let confetti = [];
+    let rockets = [];
+    let sparks = [];
+    let running = false;
+    let last = 0;
+
+    const resize = () => {
+      const scale = Math.min(window.devicePixelRatio || 1, 2);
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    };
+
+    const shootConfetti = () => {
+      const count = width < 700 ? 22 : 45;
+      const y = height * rand(0.45, 0.75);
+      [1, -1].forEach((direction) => {
+        for (let i = 0; i < count; i++) {
+          confetti.push({
+            x: direction === 1 ? -8 : width + 8,
+            y: y + rand(-10, 10),
+            vx: direction * width * rand(0.12, 0.95),
+            vy: -height * rand(0.45, 1.25),
+            size: rand(7, 13),
+            angle: rand(0, Math.PI * 2),
+            spin: rand(-7, 7),
+            flip: rand(0, Math.PI * 2),
+            flipSpeed: rand(5, 11),
+            color: pick(colors),
+            age: 0,
+            life: rand(3.2, 5),
+          });
+        }
+      });
+    };
+
+    const launchFirework = () => {
+      rockets.push({
+        x: width * rand(0.12, 0.88),
+        drift: rand(-30, 30),
+        targetY: height * rand(0.12, 0.65),
+        color: pick(colors),
+        age: 0,
+        life: rand(0.9, 1.3),
+      });
+    };
+
+    const explode = (x, y, color) => {
+      const count = width < 700 ? 44 : 70;
+      const reach = Math.min(width, height) * rand(0.45, 0.8);
+      const second = pick(colors);
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + rand(-0.05, 0.05);
+        const speed = reach * (i % 3 === 0 ? rand(0.35, 0.6) : rand(0.85, 1));
+        sparks.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color: i % 3 === 0 ? second : color,
+          age: 0,
+          life: rand(1.1, 1.8),
+        });
+      }
+    };
+
+    const step = (dt) => {
+      confetti.forEach((c) => {
+        c.age += dt;
+        const drag = Math.exp(-1.7 * dt);
+        c.vx *= drag;
+        c.vy = c.vy * drag + 380 * dt;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.angle += c.spin * dt;
+        c.flip += c.flipSpeed * dt;
+      });
+      confetti = confetti.filter((c) => c.age < c.life && c.y < height + 20);
+
+      rockets.forEach((r) => {
+        r.age += dt;
+        if (r.age >= r.life) explode(r.x + r.drift, r.targetY, r.color);
+      });
+      rockets = rockets.filter((r) => r.age < r.life);
+
+      sparks.forEach((s) => {
+        s.age += dt;
+        const drag = Math.exp(-2.4 * dt);
+        s.vx *= drag;
+        s.vy = s.vy * drag + 70 * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+      });
+      sparks = sparks.filter((s) => s.age < s.life);
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      ctx.lineCap = "round";
+
+      confetti.forEach((c) => {
+        ctx.save();
+        ctx.globalAlpha = 0.85 * Math.min(1, c.life - c.age);
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.angle);
+        ctx.scale(1, Math.cos(c.flip)); // tumbling paper
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.size / 2, -c.size * 0.3, c.size, c.size * 0.6);
+        ctx.restore();
+      });
+
+      rockets.forEach((r) => {
+        const at = (age) => {
+          const t = Math.max(0, age / r.life);
+          const eased = 1 - (1 - t) * (1 - t);
+          return [r.x + r.drift * t, height + (r.targetY - height) * eased];
+        };
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(...at(r.age - 0.08));
+        ctx.lineTo(...at(r.age));
+        ctx.stroke();
+      });
+
+      ctx.lineWidth = 3;
+      sparks.forEach((s) => {
+        ctx.globalAlpha = 0.9 * (1 - s.age / s.life);
+        ctx.strokeStyle = s.color;
+        ctx.beginPath();
+        ctx.moveTo(s.x - s.vx * 0.06, s.y - s.vy * 0.06);
+        ctx.lineTo(s.x, s.y);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    };
+
+    const frame = (now) => {
+      if (!canvas.isConnected) return;
+      step(Math.min((now - last) / 1000, 0.05));
+      last = now;
+      draw();
+      running = confetti.length + rockets.length + sparks.length > 0;
+      if (running) requestAnimationFrame(frame);
+    };
+
+    // Fires an effect, then again after a random wait. Skipped while the
+    // tab is in the background so nothing piles up for the return.
+    const repeat = (effect, firstWait, minWait, maxWait) => {
+      const run = () => {
+        if (!canvas.isConnected) return;
+        if (!document.hidden) {
+          effect();
+          if (!running) {
+            running = true;
+            last = performance.now();
+            requestAnimationFrame(frame);
+          }
+        }
+        setTimeout(run, rand(minWait, maxWait));
+      };
+      setTimeout(run, firstWait);
+    };
+
+    resize();
+    const onResize = () => {
+      if (canvas.isConnected) resize();
+      else window.removeEventListener("resize", onResize);
+    };
+    window.addEventListener("resize", onResize);
+    repeat(shootConfetti, 600, 6000, 10000);
+    repeat(launchFirework, 2200, 4000, 9000);
+  };
+
   const addDecorations = (h) => {
     const stickyTop = document.querySelector(".sticky-top");
     if (stickyTop) {
@@ -164,6 +353,15 @@
       const mark = make("span", "holiday-badge-mark", h.emoji[0]);
       mark.setAttribute("aria-hidden", "true");
       badge.appendChild(mark);
+    }
+
+    if (h.key === "new-years-eve" || h.key === "new-years-day") {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const canvas = make("canvas", "holiday-party");
+      canvas.setAttribute("aria-hidden", "true");
+      document.body.appendChild(canvas);
+      startNewYearsParty(canvas);
+      return;
     }
 
     const layer = make("div", "holiday-drift");
