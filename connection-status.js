@@ -7,6 +7,7 @@
 // or comes back online.
 (function () {
   const SLOW_AFTER_MS = 8000;
+  const SAVED_NOTE_AFTER_MS = 3000;
   const HIDDEN_RESET_MS = 30000;
 
   let auth = null;
@@ -18,6 +19,8 @@
   let failed = false;
   let slowTimer = null;
   let isSlow = false;
+  let savedTimer = null;
+  let savedNoteDue = false;
   let barEl = null;
 
   const isWaiting = () => !authResolved || (signedIn && !connected);
@@ -25,9 +28,11 @@
   const render = () => {
     const text = failed
       ? "Some league info didn't load. Tap to retry."
-      : isSlow && isWaiting()
-        ? "Connection is slow. Tap to retry."
-        : "";
+      : savedNoteDue && isWaiting() && window.leagueShowingSaved?.()
+        ? "Showing saved data. Tap to refresh."
+        : isSlow && isWaiting()
+          ? "Connection is slow. Tap to retry."
+          : "";
     if (!text) {
       if (barEl) barEl.hidden = true;
       return;
@@ -50,6 +55,17 @@
       clearTimeout(slowTimer);
       slowTimer = null;
       isSlow = false;
+      clearTimeout(savedTimer);
+      savedTimer = null;
+      savedNoteDue = false;
+    }
+    // league-cache.js may be filling the page from the last visit.
+    if (isWaiting() && !savedTimer && !savedNoteDue) {
+      savedTimer = setTimeout(() => {
+        savedTimer = null;
+        savedNoteDue = true;
+        render();
+      }, SAVED_NOTE_AFTER_MS);
     }
     if (isWaiting() && !slowTimer && !isSlow) {
       slowTimer = setTimeout(() => {
