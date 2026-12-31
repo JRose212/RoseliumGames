@@ -56,6 +56,8 @@
 
   // Keep in sync with firestore.rules (challenges create: expiresAt).
   const EXPIRY_MS = 3 * 24 * 60 * 60 * 1000;
+  // How many outgoing challenges a team can have pending at once.
+  const MAX_PENDING_OUTGOING = 2;
 
   const escapeHtml = (value) =>
     String(value)
@@ -145,9 +147,10 @@
     return between.every((m) => m.status === "final");
   };
 
-  // One outgoing pending challenge per team, period - it has to be
-  // accepted, declined, cancelled (or expire) before you can send another.
-  const myPendingOutgoing = () => challenges.find((c) => isLivePending(c) && c.fromUid === myUid());
+  // Up to MAX_PENDING_OUTGOING outgoing pending challenges per team, each to
+  // a different opponent - at the limit, one has to be accepted, declined,
+  // cancelled (or expire) before you can send another.
+  const myPendingOutgoing = () => challenges.filter((c) => isLivePending(c) && c.fromUid === myUid());
 
   // --- Rendering ---
 
@@ -176,16 +179,17 @@
     const eligible = others.filter(([uid]) => canChallenge(uid));
     const pending = myPendingOutgoing();
     newCardEl.hidden = false;
-    newHintEl.hidden = eligible.length > 0 && !pending;
-    newHintEl.textContent = pending
-      ? `Your challenge to ${teamName(pending.toUid)} is still pending. It has to be accepted, declined or cancelled before you can send another.`
+    const atLimit = pending.length >= MAX_PENDING_OUTGOING;
+    newHintEl.hidden = eligible.length > 0 && !atLimit;
+    newHintEl.textContent = atLimit
+      ? `Your challenges to ${pending.map((c) => teamName(c.toUid)).join(" and ")} are still pending. One has to be accepted, declined or cancelled before you can send another.`
       : "No teams to challenge right now - you still have a regular-season game left against everyone else.";
     opponentsEl.innerHTML = eligible
       .map(([uid, team]) => {
-        const action = pending
-          ? pending.toUid === uid
-            ? `<span class="challenge-chip">Challenge pending</span>`
-            : ""
+        const action = pending.some((c) => c.toUid === uid)
+          ? `<span class="challenge-chip">Challenge pending</span>`
+          : atLimit
+          ? ""
           : `<button type="button" class="btn challenge-send-btn" data-uid="${escapeHtml(uid)}">Challenge</button>`;
         return `<div class="challenge-opponent">
                   ${teamAvatarHtml(team, "team-avatar--sm")}
@@ -597,7 +601,11 @@
       if (lineupContext.mode === "send") {
         const opponentUid = lineupContext.opponentUid;
         if (!canChallenge(opponentUid)) throw new Error("You can't challenge that team right now.");
-        if (myPendingOutgoing()) throw new Error("You already have a pending challenge out. It has to be accepted, declined or cancelled first.");
+        const pending = myPendingOutgoing();
+        if (pending.some((c) => c.toUid === opponentUid)) throw new Error("You already have a pending challenge to that team.");
+        if (pending.length >= MAX_PENDING_OUTGOING) {
+          throw new Error(`You already have ${MAX_PENDING_OUTGOING} pending challenges out. One has to be accepted, declined or cancelled first.`);
+        }
         const ref = db.collection("challenges").doc();
         batch.set(ref, {
           fromUid: me,
